@@ -70,7 +70,10 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
   calls (members don't hit this: `A` fixed by receiver). `consumer-check` compiles both expansions.
 - `toList` (both types) = one iterator: `next()` + rest. Never `head` + `tail`: Set `tail` = new set via std factory → loses
   iteration order (PR #2 review).
-- `for ... yield` keeps non-empty type (extension `map` / `flatMap`); guard → `withFilter` → plain type.
+- `for ... yield` keeps non-empty type (extension `map` / `flatMap`). Guard → `withFilter` → own `NonEmptyVec.WithFilter[+A]` /
+  `NonEmptySet.WithFilter[A]` (std WithFilter's `map` / `flatMap` / `foreach` / `withFilter`, delegating to std) → plain
+  results. Its `flatMap` takes non-empty inner too: std `WithFilter#flatMap` wants `IterableOnce` → guard + non-empty
+  generator wouldn't compile (PR #2 review). Same one allocation per guard as std.
 - Never add `Conversion` back: ambiguity vs extensions (`head`, `filter`, `toVector`) + removed methods reachable
   again through it.
 

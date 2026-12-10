@@ -8,7 +8,6 @@ import scala.collection.LazyZip2
 import scala.collection.Stepper
 import scala.collection.StepperShape
 import scala.collection.View
-import scala.collection.WithFilter
 import scala.compiletime.summonFrom
 import scala.reflect.ClassTag
 
@@ -65,6 +64,25 @@ object NonEmptySet {
   private[nonempty] def assumeNonEmpty[A](set: Set[A]): NonEmptySet[A] = set
 
   given nonEmptySetCanEqual[A, B](using CanEqual[A, B]): CanEqual[NonEmptySet[A], NonEmptySet[B]] = CanEqual.derived
+
+  /** What a guard in a `for` comprehension yields: the standard `WithFilter`'s four operations, with `flatMap` also
+    * taking a function to a non-empty set, as `NonEmptySet#flatMap` does, so a non-empty generator can follow the
+    * guard. A guard can drop every element, so every result is a plain `Set`.
+    */
+  final class WithFilter[A] private[NonEmptySet] (set: Set[A], predicate: A => Boolean) {
+
+    def map[B](function: A => B): Set[B] = set.withFilter(predicate).map(function)
+
+    def flatMap[B](function: A => NonEmptySet[B]): Set[B] = set.withFilter(predicate).flatMap(function)
+
+    @targetName("flatMapIterableOnce")
+    def flatMap[B](function: A => IterableOnce[B]): Set[B] = set.withFilter(predicate).flatMap(function)
+
+    def foreach[U](function: A => U): Unit = set.withFilter(predicate).foreach(function)
+
+    def withFilter(other: A => Boolean): WithFilter[A] =
+      new WithFilter(set, element => predicate(element) && other(element))
+  }
 
   /** Every extension method, kept in an object of their own so that none overloads the constructor `apply`:
     * `NonEmptySet(inner)(inner)` builds the outer set and then checks membership in it, as `Set(inner)(inner)` does.
@@ -233,7 +251,7 @@ object NonEmptySet {
 
       def filter(predicate: A => Boolean): Set[A]                                 = set.filter(predicate)
       def filterNot(predicate: A => Boolean): Set[A]                              = set.filterNot(predicate)
-      def withFilter(predicate: A => Boolean): WithFilter[A, Set]                 = set.withFilter(predicate)
+      def withFilter(predicate: A => Boolean): WithFilter[A]                      = new WithFilter(set, predicate)
       def partition(predicate: A => Boolean): (Set[A], Set[A])                    = set.partition(predicate)
       def partitionMap[A1, A2](function: A => Either[A1, A2]): (Set[A1], Set[A2]) = set.partitionMap(function)
       def span(predicate: A => Boolean): (Set[A], Set[A])                         = set.span(predicate)

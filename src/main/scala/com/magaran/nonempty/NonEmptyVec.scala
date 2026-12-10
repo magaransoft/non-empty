@@ -9,7 +9,6 @@ import scala.collection.LazyZip2
 import scala.collection.Searching.SearchResult
 import scala.collection.Stepper
 import scala.collection.StepperShape
-import scala.collection.WithFilter
 import scala.reflect.ClassTag
 
 /** A `Vector` that holds at least one element.
@@ -54,6 +53,25 @@ object NonEmptyVec {
   private[nonempty] def assumeNonEmpty[A](vector: Vector[A]): NonEmptyVec[A] = vector
 
   given nonEmptyVecCanEqual[A, B](using CanEqual[A, B]): CanEqual[NonEmptyVec[A], NonEmptyVec[B]] = CanEqual.derived
+
+  /** What a guard in a `for` comprehension yields: the standard `WithFilter`'s four operations, with `flatMap` also
+    * taking a function to a non-empty vector, as `NonEmptyVec#flatMap` does, so a non-empty generator can follow the
+    * guard. A guard can drop every element, so every result is a plain `Vector`.
+    */
+  final class WithFilter[+A] private[NonEmptyVec] (vector: Vector[A], predicate: A => Boolean) {
+
+    def map[B](function: A => B): Vector[B] = vector.withFilter(predicate).map(function)
+
+    def flatMap[B](function: A => NonEmptyVec[B]): Vector[B] = vector.withFilter(predicate).flatMap(function)
+
+    @targetName("flatMapIterableOnce")
+    def flatMap[B](function: A => IterableOnce[B]): Vector[B] = vector.withFilter(predicate).flatMap(function)
+
+    def foreach[U](function: A => U): Unit = vector.withFilter(predicate).foreach(function)
+
+    def withFilter(other: A => Boolean): WithFilter[A] =
+      new WithFilter(vector, element => predicate(element) && other(element))
+  }
 
   /** Every extension method, kept in an object of their own so that none overloads the constructor `apply`:
     * `NonEmptyVec(inner)(1)` builds the outer vector and then indexes it, as `Vector(inner)(1)` does.
@@ -224,7 +242,7 @@ object NonEmptyVec {
 
       def filter(predicate: A => Boolean): Vector[A]                                    = vector.filter(predicate)
       def filterNot(predicate: A => Boolean): Vector[A]                                 = vector.filterNot(predicate)
-      def withFilter(predicate: A => Boolean): WithFilter[A, Vector]                    = vector.withFilter(predicate)
+      def withFilter(predicate: A => Boolean): WithFilter[A]                            = new WithFilter(vector, predicate)
       def partition(predicate: A => Boolean): (Vector[A], Vector[A])                    = vector.partition(predicate)
       def partitionMap[A1, A2](function: A => Either[A1, A2]): (Vector[A1], Vector[A2]) = vector.partitionMap(function)
       def span(predicate: A => Boolean): (Vector[A], Vector[A])                         = vector.span(predicate)

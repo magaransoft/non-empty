@@ -306,6 +306,30 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
     }
   }
 
+  describe("for comprehensions with a guard") {
+    it("filters, then generates from any collection, non-empty or not, into a plain Vector") {
+      val sums: Vector[Int] = for {
+        number <- numbers if number > 2
+        offset <- NonEmptyVec(10, 20)
+      } yield number + offset
+      sums shouldBe Vector(13, 23, 13, 23)
+      val fromList: Vector[Int] = for {
+        number <- numbers if number > 2
+        offset <- List(10)
+      } yield number + offset
+      fromList shouldBe Vector(13, 13)
+      val twoGuards: Vector[Int] =
+        for (
+          number <- numbers if number > 1
+          if number < 3
+        ) yield number
+      twoGuards shouldBe Vector(2)
+      val seen = mutable.ArrayBuffer.empty[Int]
+      for (number <- numbers if number < 3) seen += number
+      seen.toVector shouldBe Vector(1, 2)
+    }
+  }
+
   describe("folding and reducing") {
     it("answers without an Option") {
       numbers.fold(0)(_ + _) shouldBe 9

@@ -48,6 +48,24 @@ object Usage {
 
   def withAnything(roles: NonEmptySet[String]): NonEmptySet[Any] = roles ++ List(42)
 
+  def adultPairings(users: NonEmptyVec[User], partners: NonEmptyVec[User]): Vector[(String, String)] =
+    for {
+      user    <- users if user.age >= 18
+      partner <- partners
+    } yield (user.name, partner.name)
+
+  def rolesByLevel(roles: NonEmptySet[String], levels: NonEmptySet[Int]): Set[(String, Int)] =
+    for {
+      role  <- roles if role.nonEmpty
+      level <- levels
+    } yield (role, level)
+
+  def adultVisits(users: NonEmptyVec[User]): Vector[String] = {
+    val visits = Vector.newBuilder[String]
+    for (user <- users if user.age >= 18) visits += user.name
+    visits.result()
+  }
+
   /** A method of the application's that takes a plain Vector receives `.toVector`. */
   def listed(names: Vector[String]): String = names.mkString(", ")
 

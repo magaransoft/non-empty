@@ -49,3 +49,6 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   extensions share receiver clause). Owner chose A = one `inline` method, compile-time `summonFrom` on
   `Set[A] =:= Set[B]`. Rejected: B = exact-only (widening leaves type via `toSet`), C = `Set.from[B](set).concat` (sound
   reuse of std sets only → `TreeSet` → plain set even at exact type).
+- P2 (guard + non-empty generator): `withFilter` returned std `WithFilter[A, Vector]`, whose `flatMap` wants
+  `IterableOnce` → `for { x <- nev if p(x); y <- otherNev } yield ...` didn't compile (no guard: fine). Fix: own
+  `WithFilter` class per type, `flatMap` overloads mirroring the extension's.
