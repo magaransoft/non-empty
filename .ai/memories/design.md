@@ -43,6 +43,9 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
     sets). Widen: `toSet.toSet[B]`.
 - `CanEqual` given in companion, same type both sides (strict equality; not `Seq` subtype → no std one applies). No
   `NonEmptyVec` vs `Vector` `CanEqual` → compare via `.toVector`.
+- Every alphanumeric method taking a parameter = `infix` (extensions + `WithFilter` members): std collections accept
+  all infix (`xs map f`, `s union t`); undeclared Scala 3 method infix → warning → err under `-Werror` (PR #2 review).
+  Not infix: no params, `()`, first clause `using`. Guard: `ApiSurface.notInfix*` in `ApiCompletenessSpec`.
 - Param names = full words (org naming rule): `function`, `predicate`, `operation`, `initial`, `ordering`, ... not
   std's `f`, `p`, `op`, `z`, `ord`. Type param names follow std.
 

@@ -16,3 +16,8 @@ Found setting up build, 2026-12-10.
 - Scalatest `shouldBe` honors `strictEquality`: `Any` vs `String`, `SearchResult` (no `CanEqual`) don't compile →
   compare `toString` / fields.
 - `println` in a spec doesn't reach `sbt --client` output → use scalatest `info(...)` for one-off dumps.
+- Macro-read checks (`ApiSurface`, `ApiCompletenessSpec`) go STALE incrementally: flag-only change in main (e.g.
+  dropping `infix`) → zinc doesn't recompile the spec → macro not re-expanded → old answer. sbt 2 also restores
+  byte-identical sources from its compile cache (no "compiling" line). Trust them only after cold gate / `Test/clean`,
+  or change the spec's own content; CI starts from `clean`, unaffected. Mutation checks: verify "compiling ... test"
+  appears in the log.

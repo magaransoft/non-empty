@@ -66,6 +66,16 @@ object Usage {
     visits.result()
   }
 
+  def agesInfix(users: NonEmptyVec[User]): NonEmptyVec[Int] = users map (_.age)
+
+  def youngestFirstInfix(users: NonEmptyVec[User]): NonEmptyVec[User] = users sortBy (_.age)
+
+  def hasAdult(ages: NonEmptyVec[Int]): Boolean = ages contains 18
+
+  def hasRole(roles: NonEmptySet[String], role: String): Boolean = roles contains role
+
+  def allRoles(roles: NonEmptySet[String], others: Set[String]): NonEmptySet[String] = roles union others
+
   /** A method of the application's that takes a plain Vector receives `.toVector`. */
   def listed(names: Vector[String]): String = names.mkString(", ")
 

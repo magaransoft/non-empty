@@ -56,3 +56,5 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   element per row, ≥ 1 row) → `Vector[NonEmptyVec[B]]` / `Set[NonEmptySet[B]]`.
 - P2 (completeness same-arity): entries were `name/clause sizes` → both `lengthCompare` overloads = one entry; a
   dropped overload passed. Now normalized param types per clause + explicit extras list.
+- P3 (infix): extensions lacked `infix` → `nes union s`, `nev contains x` fail under app `-Werror` (std: fine; tests
+  hid it via test-only `-Wconf` silence). Fix: `infix` on every alphanumeric method w/ a parameter + macro guard.

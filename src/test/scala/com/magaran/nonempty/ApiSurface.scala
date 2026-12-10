@@ -28,6 +28,15 @@ object ApiSurface {
   /** The extension methods declared in the object whose singleton type is `T`. */
   inline def extensionMethods[T]: Set[String] = ${ extensionMethodsImpl[T] }
 
+  /** The alphanumeric extension methods of the object whose singleton type is `T` that take a parameter but are not
+    * declared `infix`. The standard collections accept every such method infix (`elements contains element`), so a
+    * forwarder must too: under `-Werror` an infix call to a method not declared `infix` fails to compile.
+    */
+  inline def notInfixExtensions[T]: Set[String] = ${ notInfixExtensionsImpl[T] }
+
+  /** As [[notInfixExtensions]], for the methods the class `T` declares. */
+  inline def notInfixMembers[T]: Set[String] = ${ notInfixMembersImpl[T] }
+
   private def publicMethodsImpl[T: Type](using Quotes): Expr[Set[String]] = {
     import quotes.reflect.*
     val owner           = TypeRepr.of[T]
@@ -51,6 +60,30 @@ object ApiSurface {
       .filter(_.flags.is(Flags.ExtensionMethod))
       .map(method => entry(method.name, owner.memberType(method), dropReceiver = true))
     Expr(entries.toSet)
+  }
+
+  private def notInfixExtensionsImpl[T: Type](using Quotes): Expr[Set[String]] = {
+    import quotes.reflect.*
+    val extensions = TypeRepr.of[T].typeSymbol.declaredMethods.filter(_.flags.is(Flags.ExtensionMethod))
+    Expr(extensions.filter(method => missesInfix(method, dropReceiver = true)).map(_.name).toSet)
+  }
+
+  private def notInfixMembersImpl[T: Type](using Quotes): Expr[Set[String]] = {
+    import quotes.reflect.*
+    val members = TypeRepr.of[T].typeSymbol.declaredMethods.filterNot(_.isClassConstructor)
+    Expr(members.filter(method => missesInfix(method, dropReceiver = false)).map(_.name).toSet)
+  }
+
+  private def missesInfix(using Quotes)(method: quotes.reflect.Symbol, dropReceiver: Boolean): Boolean = {
+    import quotes.reflect.*
+    val termClauses = method.paramSymss.filter(clause => clause.forall(_.isTerm))
+    val firstClause = (if (dropReceiver) termClauses.drop(1) else termClauses).headOption
+    val takesParameter = firstClause.exists(clause =>
+      clause.nonEmpty && !clause.exists(parameter =>
+        parameter.flags.is(Flags.Given) || parameter.flags.is(Flags.Implicit)
+      )
+    )
+    method.name.headOption.exists(_.isLetter) && takesParameter && !method.flags.is(Flags.Infix)
   }
 
   private def entry(using Quotes)(name: String, signature: quotes.reflect.TypeRepr, dropReceiver: Boolean): String = {

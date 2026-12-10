@@ -53,6 +53,19 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
     }
   }
 
+  describe("infix declarations") {
+    it("finds an alphanumeric method that takes a parameter and is not declared infix") {
+      ApiSurface.notInfixMembers[ApiCompletenessSpec.InfixFixture] shouldBe Set("measured")
+    }
+
+    it("declares every alphanumeric method that takes a parameter infix, as the standard collections accept it") {
+      ApiSurface.notInfixExtensions[NonEmptyVec.Operations.type] shouldBe empty
+      ApiSurface.notInfixExtensions[NonEmptySet.Operations.type] shouldBe empty
+      ApiSurface.notInfixMembers[NonEmptyVec.WithFilter[Any]] shouldBe empty
+      ApiSurface.notInfixMembers[NonEmptySet.WithFilter[Any]] shouldBe empty
+    }
+  }
+
   describe("NonEmptyVec") {
     val vectorApi = ApiSurface.publicMethods[Vector[ApiSurface.Element]]
     val offered   = ApiSurface.extensionMethods[NonEmptyVec.Operations.type]
@@ -135,6 +148,13 @@ object ApiCompletenessSpec {
   final class TwoUnaryOverloads {
     def measure(count: Int): Int   = count
     def measure(text: String): Int = text.length
+  }
+
+  /** One alphanumeric method declared `infix`, one not, and one without a parameter, which needs no `infix`. */
+  final class InfixFixture {
+    infix def joined(other: String): String = other
+    def measured(other: String): Int        = other.length
+    def size: Int                           = 0
   }
 
   /** Wraps the class, so its forwarder is an extension that a member of the same name cannot shadow. */

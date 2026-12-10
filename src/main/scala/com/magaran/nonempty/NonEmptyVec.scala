@@ -60,16 +60,16 @@ object NonEmptyVec {
     */
   final class WithFilter[+A] private[NonEmptyVec] (vector: Vector[A], predicate: A => Boolean) {
 
-    def map[B](function: A => B): Vector[B] = vector.withFilter(predicate).map(function)
+    infix def map[B](function: A => B): Vector[B] = vector.withFilter(predicate).map(function)
 
-    def flatMap[B](function: A => NonEmptyVec[B]): Vector[B] = vector.withFilter(predicate).flatMap(function)
+    infix def flatMap[B](function: A => NonEmptyVec[B]): Vector[B] = vector.withFilter(predicate).flatMap(function)
 
     @targetName("flatMapIterableOnce")
-    def flatMap[B](function: A => IterableOnce[B]): Vector[B] = vector.withFilter(predicate).flatMap(function)
+    infix def flatMap[B](function: A => IterableOnce[B]): Vector[B] = vector.withFilter(predicate).flatMap(function)
 
-    def foreach[U](function: A => U): Unit = vector.withFilter(predicate).foreach(function)
+    infix def foreach[U](function: A => U): Unit = vector.withFilter(predicate).foreach(function)
 
-    def withFilter(other: A => Boolean): WithFilter[A] =
+    infix def withFilter(other: A => Boolean): WithFilter[A] =
       new WithFilter(vector, element => predicate(element) && other(element))
   }
 
@@ -124,63 +124,63 @@ object NonEmptyVec {
       def toArray[B >: A: ClassTag]: Array[B]                = vector.toArray[B]
       def toBuffer[B >: A]: mutable.Buffer[B]                = vector.toBuffer[B]
       def toMap[K, V](using asPair: A <:< (K, V)): Map[K, V] = vector.toMap
-      def to[C](factory: Factory[A, C]): C                   = vector.to(factory)
+      infix def to[C](factory: Factory[A, C]): C             = vector.to(factory)
       def iterator: Iterator[A]                              = vector.iterator
       def reverseIterator: Iterator[A]                       = vector.reverseIterator
       def view: IndexedSeqView[A]                            = vector.view
 
       // `Vector#lazyZip` types its source as the receiver's singleton, here a NonEmptyVec, which has no `BuildFrom`:
       // `lazyZip(...).map(...)` would not compile. The source is this very Vector, so widening it to one holds.
-      def lazyZip[B](that: Iterable[B]): LazyZip2[A, B, Vector[A]] =
+      infix def lazyZip[B](that: Iterable[B]): LazyZip2[A, B, Vector[A]] =
         vector.lazyZip(that).asInstanceOf[LazyZip2[A, B, Vector[A]]]
 
       def stepper[S <: Stepper[?]](using shape: StepperShape[A, S]): S & Stepper.EfficientSplit = vector.stepper
 
       // Element access and size
 
-      def apply(index: Int): A                  = vector(index)
-      def head: A                               = vector.head
-      def last: A                               = vector.last
-      def length: Int                           = vector.length
-      def size: Int                             = vector.size
-      def knownSize: Int                        = vector.knownSize
-      def lengthCompare(length: Int): Int       = vector.lengthCompare(length)
-      def lengthCompare(that: Iterable[?]): Int = vector.lengthCompare(that)
-      def lengthIs: SizeCompareOps              = vector.lengthIs
-      def sizeCompare(otherSize: Int): Int      = vector.sizeCompare(otherSize)
-      def sizeCompare(that: Iterable[?]): Int   = vector.sizeCompare(that)
-      def sizeIs: SizeCompareOps                = vector.sizeIs
-      def indices: Range                        = vector.indices
-      def isDefinedAt(index: Int): Boolean      = vector.isDefinedAt(index)
-      def lift: Int => Option[A]                = vector.lift
+      infix def apply(index: Int): A                  = vector(index)
+      def head: A                                     = vector.head
+      def last: A                                     = vector.last
+      def length: Int                                 = vector.length
+      def size: Int                                   = vector.size
+      def knownSize: Int                              = vector.knownSize
+      infix def lengthCompare(length: Int): Int       = vector.lengthCompare(length)
+      infix def lengthCompare(that: Iterable[?]): Int = vector.lengthCompare(that)
+      def lengthIs: SizeCompareOps                    = vector.lengthIs
+      infix def sizeCompare(otherSize: Int): Int      = vector.sizeCompare(otherSize)
+      infix def sizeCompare(that: Iterable[?]): Int   = vector.sizeCompare(that)
+      def sizeIs: SizeCompareOps                      = vector.sizeIs
+      def indices: Range                              = vector.indices
+      infix def isDefinedAt(index: Int): Boolean      = vector.isDefinedAt(index)
+      def lift: Int => Option[A]                      = vector.lift
 
       // Growing and updating: the vector keeps at least the elements it had
 
-      def appended[B >: A](element: B): NonEmptyVec[B]                  = vector.appended(element)
-      def :+ [B >: A](element: B): NonEmptyVec[B]                       = vector :+ element
-      def prepended[B >: A](element: B): NonEmptyVec[B]                 = vector.prepended(element)
-      def appendedAll[B >: A](suffix: IterableOnce[B]): NonEmptyVec[B]  = vector.appendedAll(suffix)
-      def :++ [B >: A](suffix: IterableOnce[B]): NonEmptyVec[B]         = vector :++ suffix
-      def ++ [B >: A](suffix: IterableOnce[B]): NonEmptyVec[B]          = vector ++ suffix
-      def concat[B >: A](suffix: IterableOnce[B]): NonEmptyVec[B]       = vector.concat(suffix)
-      def prependedAll[B >: A](prefix: IterableOnce[B]): NonEmptyVec[B] = vector.prependedAll(prefix)
-      def padTo[B >: A](length: Int, element: B): NonEmptyVec[B]        = vector.padTo(length, element)
-      def updated[B >: A](index: Int, element: B): NonEmptyVec[B]       = vector.updated(index, element)
+      infix def appended[B >: A](element: B): NonEmptyVec[B]                  = vector.appended(element)
+      def :+ [B >: A](element: B): NonEmptyVec[B]                             = vector :+ element
+      infix def prepended[B >: A](element: B): NonEmptyVec[B]                 = vector.prepended(element)
+      infix def appendedAll[B >: A](suffix: IterableOnce[B]): NonEmptyVec[B]  = vector.appendedAll(suffix)
+      def :++ [B >: A](suffix: IterableOnce[B]): NonEmptyVec[B]               = vector :++ suffix
+      def ++ [B >: A](suffix: IterableOnce[B]): NonEmptyVec[B]                = vector ++ suffix
+      infix def concat[B >: A](suffix: IterableOnce[B]): NonEmptyVec[B]       = vector.concat(suffix)
+      infix def prependedAll[B >: A](prefix: IterableOnce[B]): NonEmptyVec[B] = vector.prependedAll(prefix)
+      infix def padTo[B >: A](length: Int, element: B): NonEmptyVec[B]        = vector.padTo(length, element)
+      infix def updated[B >: A](index: Int, element: B): NonEmptyVec[B]       = vector.updated(index, element)
 
       /** Can replace every element with nothing, so the result may be empty. */
-      def patch[B >: A](from: Int, other: IterableOnce[B], replaced: Int): Vector[B] =
+      infix def patch[B >: A](from: Int, other: IterableOnce[B], replaced: Int): Vector[B] =
         vector.patch(from, other, replaced)
 
       // Transforming: one result per element, or a reordering, keeps the vector non-empty
 
-      def map[B](function: A => B): NonEmptyVec[B] = vector.map(function)
+      infix def map[B](function: A => B): NonEmptyVec[B] = vector.map(function)
 
       /** Each element to a non-empty vector, concatenated: never empty. */
-      def flatMap[B](function: A => NonEmptyVec[B]): NonEmptyVec[B] = vector.flatMap(function)
+      infix def flatMap[B](function: A => NonEmptyVec[B]): NonEmptyVec[B] = vector.flatMap(function)
 
       /** Each element to a collection that may be empty, concatenated: may be empty. */
       @targetName("flatMapIterableOnce")
-      def flatMap[B](function: A => IterableOnce[B]): Vector[B] = vector.flatMap(function)
+      infix def flatMap[B](function: A => IterableOnce[B]): Vector[B] = vector.flatMap(function)
 
       def flatten[B](using toIterableOnce: A => IterableOnce[B]): Vector[B] = vector.flatten
 
@@ -189,26 +189,27 @@ object NonEmptyVec {
         */
       def transpose[B](using asIterable: A => Iterable[B]): Vector[NonEmptyVec[B]] = vector.transpose
 
-      def collect[B](partialFunction: PartialFunction[A, B]): Vector[B]            = vector.collect(partialFunction)
-      def distinct: NonEmptyVec[A]                                                 = vector.distinct
-      def distinctBy[B](function: A => B): NonEmptyVec[A]                          = vector.distinctBy(function)
-      def reverse: NonEmptyVec[A]                                                  = vector.reverse
-      def sorted[B >: A](using ordering: Ordering[B]): NonEmptyVec[A]              = vector.sorted[B]
-      def sortBy[B](function: A => B)(using ordering: Ordering[B]): NonEmptyVec[A] = vector.sortBy(function)
-      def sortWith(lessThan: (A, A) => Boolean): NonEmptyVec[A]                    = vector.sortWith(lessThan)
-      def tapEach[U](function: A => U): NonEmptyVec[A]                             = vector.tapEach(function)
-      def zipWithIndex: NonEmptyVec[(A, Int)]                                      = vector.zipWithIndex
+      infix def collect[B](partialFunction: PartialFunction[A, B]): Vector[B] = vector.collect(partialFunction)
+
+      def distinct: NonEmptyVec[A]                                                       = vector.distinct
+      infix def distinctBy[B](function: A => B): NonEmptyVec[A]                          = vector.distinctBy(function)
+      def reverse: NonEmptyVec[A]                                                        = vector.reverse
+      def sorted[B >: A](using ordering: Ordering[B]): NonEmptyVec[A]                    = vector.sorted[B]
+      infix def sortBy[B](function: A => B)(using ordering: Ordering[B]): NonEmptyVec[A] = vector.sortBy(function)
+      infix def sortWith(lessThan: (A, A) => Boolean): NonEmptyVec[A]                    = vector.sortWith(lessThan)
+      infix def tapEach[U](function: A => U): NonEmptyVec[A]                             = vector.tapEach(function)
+      def zipWithIndex: NonEmptyVec[(A, Int)]                                            = vector.zipWithIndex
 
       /** Pairs up to the shorter side, which has an element too: never empty. */
-      def zip[B](that: NonEmptyVec[B]): NonEmptyVec[(A, B)] = vector.zip(that)
+      infix def zip[B](that: NonEmptyVec[B]): NonEmptyVec[(A, B)] = vector.zip(that)
 
       /** Pairs up to the shorter side, which has an element too: never empty. */
-      def zip[B](that: NonEmptySet[B]): NonEmptyVec[(A, B)] = vector.zip(that.toSet)
+      infix def zip[B](that: NonEmptySet[B]): NonEmptyVec[(A, B)] = vector.zip(that.toSet)
 
       /** Pairs up to the shorter side, which may be empty. */
-      def zip[B](that: IterableOnce[B]): Vector[(A, B)] = vector.zip(that)
+      infix def zip[B](that: IterableOnce[B]): Vector[(A, B)] = vector.zip(that)
 
-      def zipAll[A1 >: A, B](that: Iterable[B], thisElement: A1, thatElement: B): NonEmptyVec[(A1, B)] =
+      infix def zipAll[A1 >: A, B](that: Iterable[B], thisElement: A1, thatElement: B): NonEmptyVec[(A1, B)] =
         vector.zipAll(that, thisElement, thatElement)
 
       def unzip[A1, A2](using asPair: A => (A1, A2)): (NonEmptyVec[A1], NonEmptyVec[A2]) = vector.unzip
@@ -216,26 +217,26 @@ object NonEmptyVec {
       def unzip3[A1, A2, A3](using asTriple: A => (A1, A2, A3)): (NonEmptyVec[A1], NonEmptyVec[A2], NonEmptyVec[A3]) =
         vector.unzip3
 
-      def scan[B >: A](initial: B)(operation: (B, B) => B): NonEmptyVec[B] = vector.scan(initial)(operation)
-      def scanLeft[B](initial: B)(operation: (B, A) => B): NonEmptyVec[B]  = vector.scanLeft(initial)(operation)
-      def scanRight[B](initial: B)(operation: (A, B) => B): NonEmptyVec[B] = vector.scanRight(initial)(operation)
+      infix def scan[B >: A](initial: B)(operation: (B, B) => B): NonEmptyVec[B] = vector.scan(initial)(operation)
+      infix def scanLeft[B](initial: B)(operation: (B, A) => B): NonEmptyVec[B]  = vector.scanLeft(initial)(operation)
+      infix def scanRight[B](initial: B)(operation: (A, B) => B): NonEmptyVec[B] = vector.scanRight(initial)(operation)
 
       // Grouping: every group, window and permutation holds an element
 
-      def groupBy[K](key: A => K): Map[K, NonEmptyVec[A]] = vector.groupBy(key)
+      infix def groupBy[K](key: A => K): Map[K, NonEmptyVec[A]] = vector.groupBy(key)
 
-      def groupMap[K, B](key: A => K)(function: A => B): Map[K, NonEmptyVec[B]] = vector.groupMap(key)(function)
+      infix def groupMap[K, B](key: A => K)(function: A => B): Map[K, NonEmptyVec[B]] = vector.groupMap(key)(function)
 
-      def groupMapReduce[K, B](key: A => K)(function: A => B)(reduce: (B, B) => B): Map[K, B] =
+      infix def groupMapReduce[K, B](key: A => K)(function: A => B)(reduce: (B, B) => B): Map[K, B] =
         vector.groupMapReduce(key)(function)(reduce)
 
-      def grouped(size: Int): Iterator[NonEmptyVec[A]]            = vector.grouped(size)
-      def sliding(size: Int): Iterator[NonEmptyVec[A]]            = vector.sliding(size)
-      def sliding(size: Int, step: Int): Iterator[NonEmptyVec[A]] = vector.sliding(size, step)
-      def permutations: Iterator[NonEmptyVec[A]]                  = vector.permutations
+      infix def grouped(size: Int): Iterator[NonEmptyVec[A]]            = vector.grouped(size)
+      infix def sliding(size: Int): Iterator[NonEmptyVec[A]]            = vector.sliding(size)
+      infix def sliding(size: Int, step: Int): Iterator[NonEmptyVec[A]] = vector.sliding(size, step)
+      def permutations: Iterator[NonEmptyVec[A]]                        = vector.permutations
 
       /** `combinations(0)` yields one empty combination. */
-      def combinations(size: Int): Iterator[Vector[A]] = vector.combinations(size)
+      infix def combinations(size: Int): Iterator[Vector[A]] = vector.combinations(size)
 
       /** The last tail is empty. */
       def tails: Iterator[Vector[A]] = vector.tails
@@ -245,116 +246,121 @@ object NonEmptyVec {
 
       // Selecting: may keep nothing, so a plain Vector
 
-      def withFilter(predicate: A => Boolean): WithFilter[A] = new WithFilter(vector, predicate)
+      infix def withFilter(predicate: A => Boolean): WithFilter[A] = new WithFilter(vector, predicate)
 
-      def filter(predicate: A => Boolean): Vector[A]                                    = vector.filter(predicate)
-      def filterNot(predicate: A => Boolean): Vector[A]                                 = vector.filterNot(predicate)
-      def partition(predicate: A => Boolean): (Vector[A], Vector[A])                    = vector.partition(predicate)
-      def partitionMap[A1, A2](function: A => Either[A1, A2]): (Vector[A1], Vector[A2]) = vector.partitionMap(function)
-      def span(predicate: A => Boolean): (Vector[A], Vector[A])                         = vector.span(predicate)
-      def splitAt(index: Int): (Vector[A], Vector[A])                                   = vector.splitAt(index)
-      def take(count: Int): Vector[A]                                                   = vector.take(count)
-      def takeRight(count: Int): Vector[A]                                              = vector.takeRight(count)
-      def takeWhile(predicate: A => Boolean): Vector[A]                                 = vector.takeWhile(predicate)
-      def drop(count: Int): Vector[A]                                                   = vector.drop(count)
-      def dropRight(count: Int): Vector[A]                                              = vector.dropRight(count)
-      def dropWhile(predicate: A => Boolean): Vector[A]                                 = vector.dropWhile(predicate)
-      def slice(from: Int, until: Int): Vector[A]                                       = vector.slice(from, until)
-      def tail: Vector[A]                                                               = vector.tail
-      def init: Vector[A]                                                               = vector.init
-      def diff[B >: A](that: scala.collection.Seq[B]): Vector[A]                        = vector.diff(that)
-      def intersect[B >: A](that: scala.collection.Seq[B]): Vector[A]                   = vector.intersect(that)
+      infix def filter(predicate: A => Boolean): Vector[A]                 = vector.filter(predicate)
+      infix def filterNot(predicate: A => Boolean): Vector[A]              = vector.filterNot(predicate)
+      infix def partition(predicate: A => Boolean): (Vector[A], Vector[A]) = vector.partition(predicate)
+      infix def partitionMap[A1, A2](function: A => Either[A1, A2]): (Vector[A1], Vector[A2]) =
+        vector.partitionMap(function)
+      infix def span(predicate: A => Boolean): (Vector[A], Vector[A])       = vector.span(predicate)
+      infix def splitAt(index: Int): (Vector[A], Vector[A])                 = vector.splitAt(index)
+      infix def take(count: Int): Vector[A]                                 = vector.take(count)
+      infix def takeRight(count: Int): Vector[A]                            = vector.takeRight(count)
+      infix def takeWhile(predicate: A => Boolean): Vector[A]               = vector.takeWhile(predicate)
+      infix def drop(count: Int): Vector[A]                                 = vector.drop(count)
+      infix def dropRight(count: Int): Vector[A]                            = vector.dropRight(count)
+      infix def dropWhile(predicate: A => Boolean): Vector[A]               = vector.dropWhile(predicate)
+      infix def slice(from: Int, until: Int): Vector[A]                     = vector.slice(from, until)
+      def tail: Vector[A]                                                   = vector.tail
+      def init: Vector[A]                                                   = vector.init
+      infix def diff[B >: A](that: scala.collection.Seq[B]): Vector[A]      = vector.diff(that)
+      infix def intersect[B >: A](that: scala.collection.Seq[B]): Vector[A] = vector.intersect(that)
 
       // Folding and reducing: an element is always there, so no Option
 
-      def fold[A1 >: A](initial: A1)(operation: (A1, A1) => A1): A1  = vector.fold(initial)(operation)
-      def foldLeft[B](initial: B)(operation: (B, A) => B): B         = vector.foldLeft(initial)(operation)
-      def foldRight[B](initial: B)(operation: (A, B) => B): B        = vector.foldRight(initial)(operation)
-      def reduce[B >: A](operation: (B, B) => B): B                  = vector.reduce(operation)
-      def reduceLeft[B >: A](operation: (B, A) => B): B              = vector.reduceLeft(operation)
-      def reduceRight[B >: A](operation: (A, B) => B): B             = vector.reduceRight(operation)
-      def max[B >: A](using ordering: Ordering[B]): A                = vector.max[B]
-      def min[B >: A](using ordering: Ordering[B]): A                = vector.min[B]
-      def maxBy[B](function: A => B)(using ordering: Ordering[B]): A = vector.maxBy(function)
-      def minBy[B](function: A => B)(using ordering: Ordering[B]): A = vector.minBy(function)
-      def sum[B >: A](using numeric: Numeric[B]): B                  = vector.sum[B]
-      def product[B >: A](using numeric: Numeric[B]): B              = vector.product[B]
+      infix def fold[A1 >: A](initial: A1)(operation: (A1, A1) => A1): A1  = vector.fold(initial)(operation)
+      infix def foldLeft[B](initial: B)(operation: (B, A) => B): B         = vector.foldLeft(initial)(operation)
+      infix def foldRight[B](initial: B)(operation: (A, B) => B): B        = vector.foldRight(initial)(operation)
+      infix def reduce[B >: A](operation: (B, B) => B): B                  = vector.reduce(operation)
+      infix def reduceLeft[B >: A](operation: (B, A) => B): B              = vector.reduceLeft(operation)
+      infix def reduceRight[B >: A](operation: (A, B) => B): B             = vector.reduceRight(operation)
+      def max[B >: A](using ordering: Ordering[B]): A                      = vector.max[B]
+      def min[B >: A](using ordering: Ordering[B]): A                      = vector.min[B]
+      infix def maxBy[B](function: A => B)(using ordering: Ordering[B]): A = vector.maxBy(function)
+      infix def minBy[B](function: A => B)(using ordering: Ordering[B]): A = vector.minBy(function)
+      def sum[B >: A](using numeric: Numeric[B]): B                        = vector.sum[B]
+      def product[B >: A](using numeric: Numeric[B]): B                    = vector.product[B]
 
       // Querying
 
-      def count(predicate: A => Boolean): Int                                 = vector.count(predicate)
-      def exists(predicate: A => Boolean): Boolean                            = vector.exists(predicate)
-      def forall(predicate: A => Boolean): Boolean                            = vector.forall(predicate)
-      def find(predicate: A => Boolean): Option[A]                            = vector.find(predicate)
-      def findLast(predicate: A => Boolean): Option[A]                        = vector.findLast(predicate)
-      def collectFirst[B](partialFunction: PartialFunction[A, B]): Option[B]  = vector.collectFirst(partialFunction)
-      def foreach[U](function: A => U): Unit                                  = vector.foreach(function)
-      def contains[A1 >: A](element: A1): Boolean                             = vector.contains(element)
-      def containsSlice[B >: A](that: scala.collection.Seq[B]): Boolean       = vector.containsSlice(that)
-      def sameElements[B >: A](that: IterableOnce[B]): Boolean                = vector.sameElements(that)
-      def startsWith[B >: A](that: IterableOnce[B], offset: Int = 0): Boolean = vector.startsWith(that, offset)
-      def endsWith[B >: A](that: Iterable[B]): Boolean                        = vector.endsWith(that)
+      infix def count(predicate: A => Boolean): Int          = vector.count(predicate)
+      infix def exists(predicate: A => Boolean): Boolean     = vector.exists(predicate)
+      infix def forall(predicate: A => Boolean): Boolean     = vector.forall(predicate)
+      infix def find(predicate: A => Boolean): Option[A]     = vector.find(predicate)
+      infix def findLast(predicate: A => Boolean): Option[A] = vector.findLast(predicate)
+      infix def collectFirst[B](partialFunction: PartialFunction[A, B]): Option[B] =
+        vector.collectFirst(partialFunction)
+      infix def foreach[U](function: A => U): Unit                                  = vector.foreach(function)
+      infix def contains[A1 >: A](element: A1): Boolean                             = vector.contains(element)
+      infix def containsSlice[B >: A](that: scala.collection.Seq[B]): Boolean       = vector.containsSlice(that)
+      infix def sameElements[B >: A](that: IterableOnce[B]): Boolean                = vector.sameElements(that)
+      infix def startsWith[B >: A](that: IterableOnce[B], offset: Int = 0): Boolean = vector.startsWith(that, offset)
+      infix def endsWith[B >: A](that: Iterable[B]): Boolean                        = vector.endsWith(that)
 
-      def corresponds[B](that: IterableOnce[B])(predicate: (A, B) => Boolean): Boolean =
+      infix def corresponds[B](that: IterableOnce[B])(predicate: (A, B) => Boolean): Boolean =
         vector.corresponds(that)(predicate)
 
-      def corresponds[B](that: scala.collection.Seq[B])(predicate: (A, B) => Boolean): Boolean =
+      infix def corresponds[B](that: scala.collection.Seq[B])(predicate: (A, B) => Boolean): Boolean =
         vector.corresponds(that)(predicate)
 
-      def indexOf[B >: A](element: B): Int                                       = vector.indexOf(element)
-      def indexOf[B >: A](element: B, from: Int): Int                            = vector.indexOf(element, from)
-      def indexOfSlice[B >: A](that: scala.collection.Seq[B]): Int               = vector.indexOfSlice(that)
-      def indexOfSlice[B >: A](that: scala.collection.Seq[B], from: Int): Int    = vector.indexOfSlice(that, from)
-      def indexWhere(predicate: A => Boolean): Int                               = vector.indexWhere(predicate)
-      def indexWhere(predicate: A => Boolean, from: Int): Int                    = vector.indexWhere(predicate, from)
-      def lastIndexOf[B >: A](element: B, end: Int = vector.length - 1): Int     = vector.lastIndexOf(element, end)
-      def lastIndexOfSlice[B >: A](that: scala.collection.Seq[B]): Int           = vector.lastIndexOfSlice(that)
-      def lastIndexOfSlice[B >: A](that: scala.collection.Seq[B], end: Int): Int = vector.lastIndexOfSlice(that, end)
-      def lastIndexWhere(predicate: A => Boolean): Int                           = vector.lastIndexWhere(predicate)
-      def lastIndexWhere(predicate: A => Boolean, end: Int): Int                 = vector.lastIndexWhere(predicate, end)
-      def segmentLength(predicate: A => Boolean): Int                            = vector.segmentLength(predicate)
-      def segmentLength(predicate: A => Boolean, from: Int): Int                 = vector.segmentLength(predicate, from)
+      infix def indexOf[B >: A](element: B): Int                                    = vector.indexOf(element)
+      infix def indexOf[B >: A](element: B, from: Int): Int                         = vector.indexOf(element, from)
+      infix def indexOfSlice[B >: A](that: scala.collection.Seq[B]): Int            = vector.indexOfSlice(that)
+      infix def indexOfSlice[B >: A](that: scala.collection.Seq[B], from: Int): Int = vector.indexOfSlice(that, from)
+      infix def indexWhere(predicate: A => Boolean): Int                            = vector.indexWhere(predicate)
+      infix def indexWhere(predicate: A => Boolean, from: Int): Int                 = vector.indexWhere(predicate, from)
+      infix def lastIndexOf[B >: A](element: B, end: Int = vector.length - 1): Int  = vector.lastIndexOf(element, end)
+      infix def lastIndexOfSlice[B >: A](that: scala.collection.Seq[B]): Int        = vector.lastIndexOfSlice(that)
+      infix def lastIndexOfSlice[B >: A](that: scala.collection.Seq[B], end: Int): Int =
+        vector.lastIndexOfSlice(that, end)
+      infix def lastIndexWhere(predicate: A => Boolean): Int           = vector.lastIndexWhere(predicate)
+      infix def lastIndexWhere(predicate: A => Boolean, end: Int): Int = vector.lastIndexWhere(predicate, end)
+      infix def segmentLength(predicate: A => Boolean): Int            = vector.segmentLength(predicate)
+      infix def segmentLength(predicate: A => Boolean, from: Int): Int = vector.segmentLength(predicate, from)
 
-      def search[B >: A](element: B)(using ordering: Ordering[B]): SearchResult = vector.search(element)
+      infix def search[B >: A](element: B)(using ordering: Ordering[B]): SearchResult = vector.search(element)
 
-      def search[B >: A](element: B, from: Int, to: Int)(using ordering: Ordering[B]): SearchResult =
+      infix def search[B >: A](element: B, from: Int, to: Int)(using ordering: Ordering[B]): SearchResult =
         vector.search(element, from, to)
 
       // Rendering and copying
 
-      def mkString: String                                                = vector.mkString
-      def mkString(separator: String): String                             = vector.mkString(separator)
-      def mkString(start: String, separator: String, end: String): String = vector.mkString(start, separator, end)
-      def addString(builder: mutable.StringBuilder): builder.type         = vector.addString(builder)
+      def mkString: String                                                      = vector.mkString
+      infix def mkString(separator: String): String                             = vector.mkString(separator)
+      infix def mkString(start: String, separator: String, end: String): String = vector.mkString(start, separator, end)
+      infix def addString(builder: mutable.StringBuilder): builder.type         = vector.addString(builder)
 
-      def addString(builder: mutable.StringBuilder, separator: String): builder.type =
+      infix def addString(builder: mutable.StringBuilder, separator: String): builder.type =
         vector.addString(builder, separator)
 
-      def addString(builder: mutable.StringBuilder, start: String, separator: String, end: String): builder.type =
+      infix def addString(builder: mutable.StringBuilder, start: String, separator: String, end: String): builder.type =
         vector.addString(builder, start, separator, end)
 
-      def copyToArray[B >: A](destination: Array[B]): Int             = vector.copyToArray(destination)
-      def copyToArray[B >: A](destination: Array[B], start: Int): Int = vector.copyToArray(destination, start)
+      infix def copyToArray[B >: A](destination: Array[B]): Int             = vector.copyToArray(destination)
+      infix def copyToArray[B >: A](destination: Array[B], start: Int): Int = vector.copyToArray(destination, start)
 
-      def copyToArray[B >: A](destination: Array[B], start: Int, length: Int): Int =
+      infix def copyToArray[B >: A](destination: Array[B], start: Int, length: Int): Int =
         vector.copyToArray(destination, start, length)
 
       // The vector as a partial function from index to element
 
-      def andThen[C](function: A => C): PartialFunction[Int, C]             = vector.andThen(function)
-      def compose[S](function: S => Int): S => A                            = vector.compose(function)
-      def runWith[U](action: A => U): Int => Boolean                        = vector.runWith(action)
-      def elementWise: PartialFunction.ElementWiseExtractor[Int, A]         = vector.elementWise
-      def applyOrElse[A1 <: Int, B1 >: A](index: A1, default: A1 => B1): B1 = vector.applyOrElse(index, default)
+      infix def andThen[C](function: A => C): PartialFunction[Int, C]             = vector.andThen(function)
+      infix def compose[S](function: S => Int): S => A                            = vector.compose(function)
+      infix def runWith[U](action: A => U): Int => Boolean                        = vector.runWith(action)
+      def elementWise: PartialFunction.ElementWiseExtractor[Int, A]               = vector.elementWise
+      infix def applyOrElse[A1 <: Int, B1 >: A](index: A1, default: A1 => B1): B1 = vector.applyOrElse(index, default)
 
-      def andThen[C](partialFunction: PartialFunction[A, C]): PartialFunction[Int, C] =
+      infix def andThen[C](partialFunction: PartialFunction[A, C]): PartialFunction[Int, C] =
         vector.andThen(partialFunction)
 
-      def compose[R](partialFunction: PartialFunction[R, Int]): PartialFunction[R, A] =
+      infix def compose[R](partialFunction: PartialFunction[R, Int]): PartialFunction[R, A] =
         vector.compose(partialFunction)
 
-      def orElse[A1 <: Int, B1 >: A](that: PartialFunction[A1, B1]): PartialFunction[A1, B1] = vector.orElse(that)
-      def unapply(index: Int): Option[A]                                                     = vector.unapply(index)
+      infix def orElse[A1 <: Int, B1 >: A](that: PartialFunction[A1, B1]): PartialFunction[A1, B1] =
+        vector.orElse(that)
+
+      infix def unapply(index: Int): Option[A] = vector.unapply(index)
     }
   }
 }
