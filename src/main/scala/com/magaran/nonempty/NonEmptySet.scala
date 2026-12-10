@@ -1,0 +1,262 @@
+package com.magaran.nonempty
+
+import scala.annotation.targetName
+import scala.collection.mutable
+import scala.collection.Factory
+import scala.collection.IterableOps.SizeCompareOps
+import scala.collection.LazyZip2
+import scala.collection.Stepper
+import scala.collection.StepperShape
+import scala.collection.View
+import scala.collection.WithFilter
+import scala.reflect.ClassTag
+
+/** An immutable `Set` that holds at least one element.
+  *
+  * An opaque type over `Set` with no upper bound: it is not a `Set` or an `Iterable`, so a method that takes one of
+  * those receives `.toSet`. There is no implicit conversion. Invariant, like `Set`.
+  *
+  * Every public `Set` method is offered as an extension method of the same name, with the most precise result type the
+  * non-emptiness allows. One that provably keeps an element returns a `NonEmptySet` (`map`, `incl`, `union`, ...); one
+  * that can remove every element returns a plain `Set` (`filter`, `excl`, `diff`, ...). Methods that only make sense on
+  * a collection that may be empty are not offered: `isEmpty`, `nonEmpty`, `headOption`, `lastOption`, `maxOption`,
+  * `minOption`, `maxByOption`, `minByOption`, `reduceOption`, `reduceLeftOption`, `reduceRightOption`. Deprecated `Set`
+  * methods are not offered either.
+  */
+opaque type NonEmptySet[A] = Set[A]
+
+object NonEmptySet {
+
+  /** The set of `element` and `elements`. */
+  def apply[A](element: A, elements: A*): NonEmptySet[A] =
+    Set.newBuilder[A].addOne(element).addAll(elements).result()
+
+  /** `elements` as a non-empty set, or `None` when there are none. An immutable `Set` is reused, not copied. */
+  def parse[A](elements: IterableOnce[A]): Option[NonEmptySet[A]] = {
+    val set = Set.from(elements)
+    if (set.isEmpty) None else Some(set)
+  }
+
+  /** `elements` as a non-empty set, for a caller that has already established there is at least one. An immutable
+    * `Set` is reused, not copied.
+    *
+    * @throws IllegalArgumentException
+    *   when there are no elements
+    */
+  def unsafeFrom[A](elements: IterableOnce[A]): NonEmptySet[A] = {
+    val set = Set.from(elements)
+    if (set.isEmpty) throw new IllegalArgumentException("NonEmptySet.unsafeFrom: no elements, at least one required")
+    else set
+  }
+
+  /** `set` as a non-empty set, unchecked: for this library's own code, where non-emptiness is already proven. */
+  private[nonempty] def assumeNonEmpty[A](set: Set[A]): NonEmptySet[A] = set
+
+  given nonEmptySetCanEqual[A, B](using CanEqual[A, B]): CanEqual[NonEmptySet[A], NonEmptySet[B]] = CanEqual.derived
+
+  // A set of non-empty sets keeps both levels non-empty.
+  extension [B](nested: NonEmptySet[NonEmptySet[B]]) {
+
+    /** Every inner set's elements: never empty, since each inner set has one. */
+    def flatten: NonEmptySet[B] = nested.flatten
+
+    /** Rows to columns, in iteration order. Every inner set must have the same size, as `Set#transpose` requires. */
+    def transpose: NonEmptySet[NonEmptySet[B]] = nested.transpose
+  }
+
+  extension [A](set: NonEmptySet[A]) {
+
+    // Leaving the type
+
+    /** The elements as a plain `Set`: the same instance, no copy. */
+    def toSet[B >: A]: Set[B] = set.toSet[B]
+
+    /** The elements as a non-empty vector, in iteration order. */
+    def toVector: NonEmptyVec[A] = NonEmptyVec.assumeNonEmpty(set.toVector)
+
+    /** The elements as a non-empty `List`, in iteration order. */
+    def toList: ::[A] = ::(set.head, set.tail.toList)
+
+    def toSeq: Seq[A]                                      = set.toSeq
+    def toIndexedSeq: IndexedSeq[A]                        = set.toIndexedSeq
+    def toArray[B >: A: ClassTag]: Array[B]                = set.toArray[B]
+    def toBuffer[B >: A]: mutable.Buffer[B]                = set.toBuffer[B]
+    def toMap[K, V](using asPair: A <:< (K, V)): Map[K, V] = set.toMap
+    def to[C](factory: Factory[A, C]): C                   = set.to(factory)
+    def iterator: Iterator[A]                              = set.iterator
+    def view: View[A]                                      = set.view
+
+    // `Set#lazyZip` types its source as the receiver's singleton, here a NonEmptySet, which has no `BuildFrom`:
+    // `lazyZip(...).map(...)` would not compile. The source is this very Set, so widening it to one holds.
+    def lazyZip[B](that: Iterable[B]): LazyZip2[A, B, Set[A]] =
+      set.lazyZip(that).asInstanceOf[LazyZip2[A, B, Set[A]]]
+
+    def stepper[S <: Stepper[?]](using shape: StepperShape[A, S]): S = set.stepper
+
+    // Membership and size
+
+    def apply(element: A): Boolean                       = set(element)
+    def contains(element: A): Boolean                    = set.contains(element)
+    def subsetOf(that: scala.collection.Set[A]): Boolean = set.subsetOf(that)
+    def head: A                                          = set.head
+    def last: A                                          = set.last
+    def size: Int                                        = set.size
+    def knownSize: Int                                   = set.knownSize
+    def sizeCompare(otherSize: Int): Int                 = set.sizeCompare(otherSize)
+    def sizeCompare(that: Iterable[?]): Int              = set.sizeCompare(that)
+    def sizeIs: SizeCompareOps                           = set.sizeIs
+
+    // Adding: the set keeps at least the elements it had
+
+    def + (element: A): NonEmptySet[A]                          = set + element
+    def incl(element: A): NonEmptySet[A]                        = set.incl(element)
+    def ++ [B >: A](suffix: IterableOnce[B]): NonEmptySet[B]    = set ++ suffix
+    def concat[B >: A](suffix: IterableOnce[B]): NonEmptySet[B] = set.concat(suffix)
+    def union(that: scala.collection.Set[A]): NonEmptySet[A]    = set.union(that)
+    def | (that: scala.collection.Set[A]): NonEmptySet[A]       = set | that
+
+    // Removing: may remove every element, so a plain Set
+
+    def - (element: A): Set[A]                           = set - element
+    def excl(element: A): Set[A]                         = set.excl(element)
+    def -- (that: IterableOnce[A]): Set[A]               = set -- that
+    def removedAll(that: IterableOnce[A]): Set[A]        = set.removedAll(that)
+    def diff(that: scala.collection.Set[A]): Set[A]      = set.diff(that)
+    def &~ (that: scala.collection.Set[A]): Set[A]       = set &~ that
+    def intersect(that: scala.collection.Set[A]): Set[A] = set.intersect(that)
+    def & (that: scala.collection.Set[A]): Set[A]        = set & that
+
+    // Transforming: one result per element keeps the set non-empty, though it may shrink
+
+    def map[B](function: A => B): NonEmptySet[B] = set.map(function)
+
+    /** Each element to a non-empty set, united: never empty. */
+    def flatMap[B](function: A => NonEmptySet[B]): NonEmptySet[B] = set.flatMap(function)
+
+    /** Each element to a collection that may be empty, united: may be empty. */
+    @targetName("flatMapIterableOnce")
+    def flatMap[B](function: A => IterableOnce[B]): Set[B] = set.flatMap(function)
+
+    def flatten[B](using toIterableOnce: A => IterableOnce[B]): Set[B] = set.flatten
+    def transpose[B](using asIterable: A => Iterable[B]): Set[Set[B]]  = set.transpose
+    def collect[B](partialFunction: PartialFunction[A, B]): Set[B]     = set.collect(partialFunction)
+    def tapEach[U](function: A => U): NonEmptySet[A]                   = set.tapEach(function)
+    def zipWithIndex: NonEmptySet[(A, Int)]                            = set.zipWithIndex
+
+    /** Pairs up to the shorter side, which has an element too: never empty. */
+    def zip[B](that: NonEmptySet[B]): NonEmptySet[(A, B)] = set.zip(that)
+
+    /** Pairs up to the shorter side, which has an element too: never empty. */
+    def zip[B](that: NonEmptyVec[B]): NonEmptySet[(A, B)] = set.zip(that.toVector)
+
+    /** Pairs up to the shorter side, which may be empty. */
+    def zip[B](that: IterableOnce[B]): Set[(A, B)] = set.zip(that)
+
+    def zipAll[A1 >: A, B](that: Iterable[B], thisElement: A1, thatElement: B): NonEmptySet[(A1, B)] =
+      set.zipAll(that, thisElement, thatElement)
+
+    def unzip[A1, A2](using asPair: A => (A1, A2)): (NonEmptySet[A1], NonEmptySet[A2]) = set.unzip
+
+    def unzip3[A1, A2, A3](using asTriple: A => (A1, A2, A3)): (NonEmptySet[A1], NonEmptySet[A2], NonEmptySet[A3]) =
+      set.unzip3
+
+    def scan[B >: A](initial: B)(operation: (B, B) => B): NonEmptySet[B] = set.scan(initial)(operation)
+    def scanLeft[B](initial: B)(operation: (B, A) => B): NonEmptySet[B]  = set.scanLeft(initial)(operation)
+    def scanRight[B](initial: B)(operation: (A, B) => B): NonEmptySet[B] = set.scanRight(initial)(operation)
+
+    // Grouping: every group and window holds an element
+
+    def groupBy[K](key: A => K): Map[K, NonEmptySet[A]] = set.groupBy(key)
+
+    def groupMap[K, B](key: A => K)(function: A => B): Map[K, NonEmptySet[B]] = set.groupMap(key)(function)
+
+    def groupMapReduce[K, B](key: A => K)(function: A => B)(reduce: (B, B) => B): Map[K, B] =
+      set.groupMapReduce(key)(function)(reduce)
+
+    def grouped(size: Int): Iterator[NonEmptySet[A]]            = set.grouped(size)
+    def sliding(size: Int): Iterator[NonEmptySet[A]]            = set.sliding(size)
+    def sliding(size: Int, step: Int): Iterator[NonEmptySet[A]] = set.sliding(size, step)
+
+    /** The empty subset included. */
+    def subsets(): Iterator[Set[A]] = set.subsets()
+
+    /** `subsets(0)` yields the empty subset. */
+    def subsets(size: Int): Iterator[Set[A]] = set.subsets(size)
+
+    /** The last tail is empty. */
+    def tails: Iterator[Set[A]] = set.tails
+
+    /** The last init is empty. */
+    def inits: Iterator[Set[A]] = set.inits
+
+    // Selecting: may keep nothing, so a plain Set
+
+    def filter(predicate: A => Boolean): Set[A]                                 = set.filter(predicate)
+    def filterNot(predicate: A => Boolean): Set[A]                              = set.filterNot(predicate)
+    def withFilter(predicate: A => Boolean): WithFilter[A, Set]                 = set.withFilter(predicate)
+    def partition(predicate: A => Boolean): (Set[A], Set[A])                    = set.partition(predicate)
+    def partitionMap[A1, A2](function: A => Either[A1, A2]): (Set[A1], Set[A2]) = set.partitionMap(function)
+    def span(predicate: A => Boolean): (Set[A], Set[A])                         = set.span(predicate)
+    def splitAt(index: Int): (Set[A], Set[A])                                   = set.splitAt(index)
+    def take(count: Int): Set[A]                                                = set.take(count)
+    def takeRight(count: Int): Set[A]                                           = set.takeRight(count)
+    def takeWhile(predicate: A => Boolean): Set[A]                              = set.takeWhile(predicate)
+    def drop(count: Int): Set[A]                                                = set.drop(count)
+    def dropRight(count: Int): Set[A]                                           = set.dropRight(count)
+    def dropWhile(predicate: A => Boolean): Set[A]                              = set.dropWhile(predicate)
+    def slice(from: Int, until: Int): Set[A]                                    = set.slice(from, until)
+    def tail: Set[A]                                                            = set.tail
+    def init: Set[A]                                                            = set.init
+
+    // Folding and reducing: an element is always there, so no Option
+
+    def fold[A1 >: A](initial: A1)(operation: (A1, A1) => A1): A1  = set.fold(initial)(operation)
+    def foldLeft[B](initial: B)(operation: (B, A) => B): B         = set.foldLeft(initial)(operation)
+    def foldRight[B](initial: B)(operation: (A, B) => B): B        = set.foldRight(initial)(operation)
+    def reduce[B >: A](operation: (B, B) => B): B                  = set.reduce(operation)
+    def reduceLeft[B >: A](operation: (B, A) => B): B              = set.reduceLeft(operation)
+    def reduceRight[B >: A](operation: (A, B) => B): B             = set.reduceRight(operation)
+    def max[B >: A](using ordering: Ordering[B]): A                = set.max[B]
+    def min[B >: A](using ordering: Ordering[B]): A                = set.min[B]
+    def maxBy[B](function: A => B)(using ordering: Ordering[B]): A = set.maxBy(function)
+    def minBy[B](function: A => B)(using ordering: Ordering[B]): A = set.minBy(function)
+    def sum[B >: A](using numeric: Numeric[B]): B                  = set.sum[B]
+    def product[B >: A](using numeric: Numeric[B]): B              = set.product[B]
+
+    // Querying
+
+    def count(predicate: A => Boolean): Int                                = set.count(predicate)
+    def exists(predicate: A => Boolean): Boolean                           = set.exists(predicate)
+    def forall(predicate: A => Boolean): Boolean                           = set.forall(predicate)
+    def find(predicate: A => Boolean): Option[A]                           = set.find(predicate)
+    def collectFirst[B](partialFunction: PartialFunction[A, B]): Option[B] = set.collectFirst(partialFunction)
+    def foreach[U](function: A => U): Unit                                 = set.foreach(function)
+
+    def corresponds[B](that: IterableOnce[B])(predicate: (A, B) => Boolean): Boolean =
+      set.corresponds(that)(predicate)
+
+    // Rendering and copying
+
+    def mkString: String                                                = set.mkString
+    def mkString(separator: String): String                             = set.mkString(separator)
+    def mkString(start: String, separator: String, end: String): String = set.mkString(start, separator, end)
+    def addString(builder: mutable.StringBuilder): builder.type         = set.addString(builder)
+
+    def addString(builder: mutable.StringBuilder, separator: String): builder.type =
+      set.addString(builder, separator)
+
+    def addString(builder: mutable.StringBuilder, start: String, separator: String, end: String): builder.type =
+      set.addString(builder, start, separator, end)
+
+    def copyToArray[B >: A](destination: Array[B]): Int             = set.copyToArray(destination)
+    def copyToArray[B >: A](destination: Array[B], start: Int): Int = set.copyToArray(destination, start)
+
+    def copyToArray[B >: A](destination: Array[B], start: Int, length: Int): Int =
+      set.copyToArray(destination, start, length)
+
+    // The set as a predicate on elements
+
+    def andThen[C](function: Boolean => C): A => C = set.andThen(function)
+    def compose[S](function: S => A): S => Boolean = set.compose(function)
+  }
+}
