@@ -43,3 +43,9 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   `summonFrom` (`Set[A] =:= Set[B]` → instance, else rebuild) — machinery for rare widening.
 - P2 (`toList` order): `::(set.head, set.tail.toList)` → `tail` rebuilt rest as hash set → `ListMap` key set listed
   `1, 5, 10, 6, ...`. Fix: one iterator, both types (Vec not affected, switched for consistency + no `tail` alloc).
+- P2 (`NonEmptySet` `++` / `concat` rehash): forwarders only reached widening `IterableOps.concat[B >: A]` → 1,024-elem
+  `HashSet` ++ empty list = 1,024 `hashCode` calls + new set (std: 0, same instance). Tried: add exact
+  `IterableOnce[A]` overloads (+ `@targetName`) → widening call `numbers ++ List("four")` = "Ambiguous overload" (both
+  extensions share receiver clause). Owner chose A = one `inline` method, compile-time `summonFrom` on
+  `Set[A] =:= Set[B]`. Rejected: B = exact-only (widening leaves type via `toSet`), C = `Set.from[B](set).concat` (sound
+  reuse of std sets only → `TreeSet` → plain set even at exact type).

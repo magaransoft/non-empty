@@ -1,5 +1,8 @@
 package com.magaran.nonempty
 
+import java.util.concurrent.atomic.AtomicInteger
+
+import scala.collection.immutable.HashSet
 import scala.collection.immutable.ListMap
 import scala.collection.immutable.TreeSet
 import scala.collection.mutable
@@ -141,6 +144,21 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       united.toSet shouldBe set.union(Set(9))
       val unitedOperator: NonEmptySet[Int] = numbers | Set(9)
       unitedOperator.toSet shouldBe (set | Set(9))
+    }
+
+    it("adds same-type elements through the set's own concatenation, without rebuilding it") {
+      val plain    = HashSet.from((1 to 1024).map(NonEmptySetSpec.CountedElement(_)))
+      val elements = NonEmptySet.unsafeFrom(plain)
+      NonEmptySetSpec.hashCodeCalls.set(0)
+      val concatenated: NonEmptySet[NonEmptySetSpec.CountedElement] =
+        elements ++ List.empty[NonEmptySetSpec.CountedElement]
+      val concat: NonEmptySet[NonEmptySetSpec.CountedElement] =
+        elements.concat(List.empty[NonEmptySetSpec.CountedElement])
+      NonEmptySetSpec.hashCodeCalls.get shouldBe 0
+      (concatenated.toSet eq plain) shouldBe true
+      (concat.toSet eq plain) shouldBe true
+      val caseInsensitive = TreeSet("A")(using Ordering.by[String, String](_.toLowerCase))
+      (NonEmptySet.unsafeFrom(caseInsensitive) ++ List("b")).contains("B") shouldBe true
     }
 
     it("widens the element type when concatenating, as Set does") {
@@ -343,6 +361,25 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
     it("composes as Set does") {
       numbers.andThen(contained => if (contained) "in" else "out")(2) shouldBe "in"
       numbers.compose((text: String) => text.length)("abc") shouldBe true
+    }
+  }
+}
+
+object NonEmptySetSpec {
+
+  /** Every `CountedElement#hashCode` call, which tells a concatenation that keeps the set from one that rebuilds it. */
+  private val hashCodeCalls = new AtomicInteger(0)
+
+  private final class CountedElement(val value: Int) {
+
+    override def hashCode: Int = {
+      hashCodeCalls.incrementAndGet()
+      value
+    }
+
+    override def equals(other: Any): Boolean = other match {
+      case element: CountedElement => element.value == value
+      case _                       => false
     }
   }
 }

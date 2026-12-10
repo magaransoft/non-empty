@@ -9,6 +9,7 @@ import scala.collection.Stepper
 import scala.collection.StepperShape
 import scala.collection.View
 import scala.collection.WithFilter
+import scala.compiletime.summonFrom
 import scala.reflect.ClassTag
 
 /** An immutable `Set` that holds at least one element.
@@ -134,12 +135,25 @@ object NonEmptySet {
 
       // Adding: the set keeps at least the elements it had
 
-      def + (element: A): NonEmptySet[A]                          = set + element
-      def incl(element: A): NonEmptySet[A]                        = set.incl(element)
-      def ++ [B >: A](suffix: IterableOnce[B]): NonEmptySet[B]    = set ++ suffix
-      def concat[B >: A](suffix: IterableOnce[B]): NonEmptySet[B] = set.concat(suffix)
-      def union(that: scala.collection.Set[A]): NonEmptySet[A]    = set.union(that)
-      def | (that: scala.collection.Set[A]): NonEmptySet[A]       = set | that
+      def + (element: A): NonEmptySet[A]                       = set + element
+      def incl(element: A): NonEmptySet[A]                     = set.incl(element)
+      def union(that: scala.collection.Set[A]): NonEmptySet[A] = set.union(that)
+      def | (that: scala.collection.Set[A]): NonEmptySet[A]    = set | that
+
+      /** The set with `suffix`'s elements added. Decided at compile time: at the set's own element type, the set's own
+        * concatenation, which adds to it rather than rebuilding it and keeps a sorted set sorted, as `Set#++` does; at a
+        * wider element type, a new set built from both.
+        */
+      inline def ++ [B >: A](suffix: IterableOnce[B]): NonEmptySet[B] = summonFrom {
+        case sameType: (Set[A] =:= Set[B]) => sameType(set) ++ suffix
+        case _                             => set ++ suffix
+      }
+
+      /** As `++`. */
+      inline def concat[B >: A](suffix: IterableOnce[B]): NonEmptySet[B] = summonFrom {
+        case sameType: (Set[A] =:= Set[B]) => sameType(set).concat(suffix)
+        case _                             => set.concat(suffix)
+      }
 
       // Removing: may remove every element, so a plain Set
 

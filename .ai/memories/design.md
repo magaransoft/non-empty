@@ -64,6 +64,10 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
   resolve right at call site. Same erasure → `@targetName` on one.
 - `lazyZip` → `asInstanceOf` widening `LazyZip2[A, B, this.type]` → `LazyZip2[A, B, Vector[A]]` (`Set[A]`): singleton
   source type = NonEmptyX, no `BuildFrom` → `lazyZip(...).map` wouldn't compile. Only cast in lib; comment at site.
+- `NonEmptySet#++` / `concat` = ONE `inline` method, `summonFrom { case (Set[A] =:= Set[B]) => set's own concat; case _ =>
+  rebuild }`: exact type → `SetOps.concat` (no rehash, sorted stays sorted), wider → new set. Never 2 extension
+  overloads (exact `IterableOnce[A]` + widening `[B >: A]`): same receiver clause → "Ambiguous overload" on widening
+  calls (members don't hit this: `A` fixed by receiver). `consumer-check` compiles both expansions.
 - `toList` (both types) = one iterator: `next()` + rest. Never `head` + `tail`: Set `tail` = new set via std factory → loses
   iteration order (PR #2 review).
 - `for ... yield` keeps non-empty type (extension `map` / `flatMap`); guard → `withFilter` → plain type.

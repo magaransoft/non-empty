@@ -44,6 +44,10 @@ object Usage {
 
   def someRoles(users: NonEmptyVec[User], rolesOf: User => List[String]): Vector[String] = users.flatMap(rolesOf)
 
+  def withAdministrator(roles: NonEmptySet[String]): NonEmptySet[String] = roles ++ List("administrator")
+
+  def withAnything(roles: NonEmptySet[String]): NonEmptySet[Any] = roles ++ List(42)
+
   /** A method of the application's that takes a plain Vector receives `.toVector`. */
   def listed(names: Vector[String]): String = names.mkString(", ")
 
