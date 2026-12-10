@@ -38,11 +38,12 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
 
   describe("NonEmptyVec") {
     val vectorApi = ApiSurface.publicMethods[Vector[Int]]
-    val offered   = ApiSurface.extensionMethods[NonEmptyVec.type]
-    val excluded = meaningless ++ plumbing ++ Map(
-      "className/" -> "the name toString prints, not an operation",
-      "unapply/1"  -> "a method named unapply would make the NonEmptyVec object an extractor; use lift",
-    )
+    val offered   = ApiSurface.extensionMethods[NonEmptyVec.Operations.type]
+    val excluded  = meaningless ++ plumbing + ("className/" -> "the name toString prints, not an operation")
+
+    it("declares no extension method in its companion, where one could overload the constructor apply") {
+      ApiSurface.extensionMethods[NonEmptyVec.type] shouldBe empty
+    }
 
     it("reads both surfaces, overloads by shape") {
       vectorApi should contain allOf ("map/1", "scan/1,1", "head/", "indexOf/1", "indexOf/2")
@@ -65,8 +66,12 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
 
   describe("NonEmptySet") {
     val setApi   = ApiSurface.publicMethods[Set[Int]]
-    val offered  = ApiSurface.extensionMethods[NonEmptySet.type]
+    val offered  = ApiSurface.extensionMethods[NonEmptySet.Operations.type]
     val excluded = meaningless ++ plumbing
+
+    it("declares no extension method in its companion, where one could overload the constructor apply") {
+      ApiSurface.extensionMethods[NonEmptySet.type] shouldBe empty
+    }
 
     it("reads both surfaces, overloads by shape") {
       setApi should contain allOf ("map/1", "subsets/0", "subsets/1", "head/")

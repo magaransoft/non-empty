@@ -29,3 +29,11 @@ Rejected, in order:
 
 Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until needed. `toX` — "always plain std type +
 `toNonEmptyX` names" rejected for "best type unless own plain counterpart".
+
+## 2026-12-10 — PR #2 review (Jhin)
+
+- P1: extensions first lived directly in companion. Extension `apply(index)` (Set: `apply(element)`) overloaded
+  constructor `apply(element, elements*)` → `NonEmptyVec(inner)(1)` resolved to curried extension, indexed `inner`
+  (returned 8 for outer of length 1); `NonEmptySet(inner)(inner)` didn't compile. Owner: option A = all extensions
+  into nested `object Operations` via given. Rejected B = only `apply` moved (API split in two places). Side effect:
+  `Vector#unapply` forwarded (was excluded: in companion it'd make object an extractor).

@@ -39,6 +39,12 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
       val thrown = the[IllegalArgumentException] thrownBy NonEmptyVec.unsafeFrom(List.empty[Int])
       thrown.getMessage should include("at least one required")
     }
+
+    it("indexes the vector it builds when applied right away, not the element it was built from") {
+      val inner = NonEmptyVec(7, 8)
+      NonEmptyVec(inner)(0) shouldBe inner
+      an[IndexOutOfBoundsException] should be thrownBy NonEmptyVec(inner)(1)
+    }
   }
 
   describe("equality") {
@@ -392,6 +398,8 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
       numbers.runWith(number => seen += number)(1) shouldBe true
       seen.toVector shouldBe Vector(1)
       numbers.elementWise.unapplySeq(Seq(0, 2)) shouldBe Some(Seq(3, 2))
+      numbers.unapply(2) shouldBe Some(2)
+      numbers.unapply(9) shouldBe None
     }
   }
 }

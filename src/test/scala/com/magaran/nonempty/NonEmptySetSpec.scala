@@ -38,6 +38,11 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       val thrown = the[IllegalArgumentException] thrownBy NonEmptySet.unsafeFrom(Nil)
       thrown.getMessage should include("at least one required")
     }
+
+    it("checks membership in the set it builds when applied right away, not in the element it was built from") {
+      val inner = NonEmptySet(7)
+      NonEmptySet(inner)(inner) shouldBe true
+    }
   }
 
   describe("equality") {

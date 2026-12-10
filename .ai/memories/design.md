@@ -21,9 +21,10 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
 - Removed (meaningless on non-empty) → plain omission → "not a member" compile err: `isEmpty`, `nonEmpty`,
   `headOption`, `lastOption`, `maxOption`, `minOption`, `maxByOption`, `minByOption`, `reduceOption`,
   `reduceLeftOption`, `reduceRightOption`.
-- Also not offered (plumbing): `equals` / `hashCode` / `toString` (Any members, available anyway), `canEqual`,
-  `iterableFactory`, `empty`, `isTraversableAgain`, Vector `className`; Vector `unapply` (method named `unapply` in
-  companion → companion becomes extractor). Source of truth + reasons = `ApiCompletenessSpec` exclusion maps.
+- Not re-declared, already present: `equals` / `hashCode` / `toString` = Any members on every value, runtime =
+  Vector / Set impl (`toString` prints `Vector(...)`); an extension of that name = dead code, member wins.
+- Not offered (plumbing): `canEqual`, `iterableFactory`, `empty`, `isTraversableAgain`, Vector `className`.
+- Source of truth + reasons for both = `ApiCompletenessSpec` exclusion maps.
 - Deprecated `Vector` / `Set` methods → not forwarded.
 - `toX`: X = own plain counterpart → std type (`NonEmptyVec#toVector: Vector`, `NonEmptySet#toSet: Set`). Else → best
   type (`NonEmptyVec#toSet: NonEmptySet`, `NonEmptySet#toVector: NonEmptyVec`, `toList: ::[A]` on both).
@@ -44,10 +45,12 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
 
 ## Layout (verified: Scala 3.9.0, app compiler options)
 
-- Extensions directly in companion object. Top-level opaque type transparent inside companion → `vector.head` there =
-  `Vector` member, no recursion (specs run every forwarder).
-- Extension `apply(index)` coexists w/ constructor `apply(element, elements*)`: `NonEmptyVec(otherNonEmptyVec)` builds
-  nested value, `numbers(1)` indexes.
+- Extensions in nested `object Operations`, exposed `given nonEmptyVecOperations: Operations.type = Operations` (same
+  for Set). NEVER directly in companion: extension `apply(index)` there overloads constructor `apply` →
+  `NonEmptyVec(inner)(1)` = curried extension → indexes `inner` (PR #2 P1). `ApiCompletenessSpec` asserts companion
+  declares no extension. Given → stable object ref → no lazy-val wrapper, static field read per call.
+- Opaque type transparent inside `Operations` (nested in companion) → `vector.head` there = `Vector` member, no
+  recursion (specs run every forwarder).
 - Right-assoc `+:` / `++:` → extension on left operand (`extension [B](element: B) def +: [A <: B](vector:
   NonEmptyVec[A])`). Widens like Vector: `"zero" +: numbers` = `NonEmptyVec[Any]`.
 - Overloads differing only in fn result type (`flatMap(A => NonEmptyVec[B])` vs `flatMap(A => IterableOnce[B])`)
