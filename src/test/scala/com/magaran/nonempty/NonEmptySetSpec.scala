@@ -219,12 +219,14 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       fromLists shouldBe Set(1)
     }
 
-    it("transposes as Set does") {
+    it("transposes as Set does, every column non-empty") {
       val rows: NonEmptySet[NonEmptySet[Int]]    = NonEmptySet(NonEmptySet(1))
       val columns: NonEmptySet[NonEmptySet[Int]] = rows.transpose
       columns.map(_.toSet).toSet shouldBe Set(Set(1))
-      val fromLists: Set[Set[Int]] = NonEmptySet(List(1, 2)).transpose
-      fromLists shouldBe Set(Set(1), Set(2))
+      val fromLists: Set[NonEmptySet[Int]] = NonEmptySet(List(1, 2)).transpose
+      fromLists.map(_.toSet) shouldBe Set(Set(1), Set(2))
+      val zeroWidth: Set[NonEmptySet[Int]] = NonEmptySet(List.empty[Int]).transpose
+      zeroWidth shouldBe empty
     }
 
     it("zips with a non-empty collection into a non-empty set, with others into a Set") {

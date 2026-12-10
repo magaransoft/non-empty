@@ -214,12 +214,14 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
       fromLists shouldBe Vector(1)
     }
 
-    it("transposes non-empty rows into non-empty columns, other rows into Vectors") {
+    it("transposes into non-empty columns: of a non-empty vector from non-empty rows, of a Vector from others") {
       val rows: NonEmptyVec[NonEmptyVec[Int]]    = NonEmptyVec(NonEmptyVec(1, 2), NonEmptyVec(3, 4))
       val columns: NonEmptyVec[NonEmptyVec[Int]] = rows.transpose
       columns.map(_.toVector).toVector shouldBe Vector(Vector(1, 3), Vector(2, 4))
-      val fromLists: Vector[Vector[Int]] = NonEmptyVec(List(1, 2), List(3, 4)).transpose
-      fromLists shouldBe Vector(Vector(1, 3), Vector(2, 4))
+      val fromLists: Vector[NonEmptyVec[Int]] = NonEmptyVec(List(1, 2), List(3, 4)).transpose
+      fromLists.map(_.toVector) shouldBe Vector(Vector(1, 3), Vector(2, 4))
+      val zeroWidth: Vector[NonEmptyVec[Int]] = NonEmptyVec(List.empty[Int]).transpose
+      zeroWidth shouldBe empty
     }
 
     it("zips with a non-empty collection into a non-empty vector, with others into a Vector") {

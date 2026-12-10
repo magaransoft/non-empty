@@ -16,6 +16,8 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
     `groupBy` values, `grouped` / `sliding` / `permutations` items, `unzip` parts, ...).
   - may-empty result → plain type (`filter`, `tail`, `init`, `drop`, `take`, `diff`, `patch`, `combinations`,
     `tails`, `inits`, `subsets`, ...).
+  - mixed: outer may be empty, inner provably not → plain outer of non-empty (`transpose` of plain rows:
+    `Vector[NonEmptyVec[B]]` / `Set[NonEmptySet[B]]`, each column has one element per row).
 - Extra overloads, only where they improve result type (names + shapes stay std's): `flatMap(A => NonEmptyX[B])`,
   receiver-nested `flatten` / `transpose` (`NonEmptyX[NonEmptyX[B]]`), `zip(NonEmptyVec | NonEmptySet)`.
 - Removed (meaningless on non-empty) → plain omission → "not a member" compile err: `isEmpty`, `nonEmpty`,

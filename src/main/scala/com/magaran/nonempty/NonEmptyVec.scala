@@ -182,8 +182,13 @@ object NonEmptyVec {
       @targetName("flatMapIterableOnce")
       def flatMap[B](function: A => IterableOnce[B]): Vector[B] = vector.flatMap(function)
 
-      def flatten[B](using toIterableOnce: A => IterableOnce[B]): Vector[B]        = vector.flatten
-      def transpose[B](using asIterable: A => Iterable[B]): Vector[Vector[B]]      = vector.transpose
+      def flatten[B](using toIterableOnce: A => IterableOnce[B]): Vector[B] = vector.flatten
+
+      /** Rows to columns. Zero-width rows give no column, so the outer Vector may be empty; every column holds one element
+        * per row, and there is a row, so each column is non-empty.
+        */
+      def transpose[B](using asIterable: A => Iterable[B]): Vector[NonEmptyVec[B]] = vector.transpose
+
       def collect[B](partialFunction: PartialFunction[A, B]): Vector[B]            = vector.collect(partialFunction)
       def distinct: NonEmptyVec[A]                                                 = vector.distinct
       def distinctBy[B](function: A => B): NonEmptyVec[A]                          = vector.distinctBy(function)

@@ -196,10 +196,15 @@ object NonEmptySet {
       def flatMap[B](function: A => IterableOnce[B]): Set[B] = set.flatMap(function)
 
       def flatten[B](using toIterableOnce: A => IterableOnce[B]): Set[B] = set.flatten
-      def transpose[B](using asIterable: A => Iterable[B]): Set[Set[B]]  = set.transpose
-      def collect[B](partialFunction: PartialFunction[A, B]): Set[B]     = set.collect(partialFunction)
-      def tapEach[U](function: A => U): NonEmptySet[A]                   = set.tapEach(function)
-      def zipWithIndex: NonEmptySet[(A, Int)]                            = set.zipWithIndex
+
+      /** Rows to columns, in iteration order. Zero-width rows give no column, so the outer Set may be empty; every column
+        * holds an element of each row, and there is a row, so each column is non-empty.
+        */
+      def transpose[B](using asIterable: A => Iterable[B]): Set[NonEmptySet[B]] = set.transpose
+
+      def collect[B](partialFunction: PartialFunction[A, B]): Set[B] = set.collect(partialFunction)
+      def tapEach[U](function: A => U): NonEmptySet[A]               = set.tapEach(function)
+      def zipWithIndex: NonEmptySet[(A, Int)]                        = set.zipWithIndex
 
       /** Pairs up to the shorter side, which has an element too: never empty. */
       def zip[B](that: NonEmptySet[B]): NonEmptySet[(A, B)] = set.zip(that)

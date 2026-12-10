@@ -52,3 +52,5 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
 - P2 (guard + non-empty generator): `withFilter` returned std `WithFilter[A, Vector]`, whose `flatMap` wants
   `IterableOnce` → `for { x <- nev if p(x); y <- otherNev } yield ...` didn't compile (no guard: fine). Fix: own
   `WithFilter` class per type, `flatMap` overloads mirroring the extension's.
+- P2 (`transpose` of plain rows): returned `Vector[Vector[B]]` / `Set[Set[B]]`; each column provably non-empty (one
+  element per row, ≥ 1 row) → `Vector[NonEmptyVec[B]]` / `Set[NonEmptySet[B]]`.
