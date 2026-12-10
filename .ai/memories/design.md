@@ -29,9 +29,16 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
 - `toX`: X = own plain counterpart → std type (`NonEmptyVec#toVector: Vector`, `NonEmptySet#toSet: Set`). Else → best
   type (`NonEmptyVec#toSet: NonEmptySet`, `NonEmptySet#toVector: NonEmptyVec`, `toList: ::[A]` on both).
 - NO implicit `Conversion` to `Vector` / `Set`, no `into` → consumer calls `.toVector` / `.toSet`.
-- Construction: `apply(element, elements*)`; `parse(IterableOnce[A]): Option[...]` (input already `Vector` / immutable
-  `Set` → reused, no copy); public `unsafeFrom` → `IllegalArgumentException` on empty. `private[nonempty]
-  assumeNonEmpty` = unchecked, lib-internal (cross-type conversions).
+- Construction: `apply(element, elements*)`; `parse(IterableOnce[A]): Option[...]`; public `unsafeFrom` →
+  `IllegalArgumentException` on empty. `private[nonempty] assumeNonEmpty` = unchecked, lib-internal (cross-type
+  conversions).
+  - Vec: `Vector.from` → `Vector` input reused, no copy (covariant → widening safe).
+  - Set: exact-type overloads `parse(Set[A])` / `unsafeFrom(Set[A])` keep instance as-is, sorted / custom-equality sets
+    included. `Set` invariant → only at set's own element type. `IterableOnce` overloads = `Set.from` → reuses only
+    std unordered sets (`HashSet`, `ListSet`, `Set1`-`Set4`), rebuilds rest w/ plain equality. Rebuild = right when
+    widening: `TreeSet[String]` kept as `Set[Any]` → `contains(42)` = `ClassCastException` in its ordering.
+  - `NonEmptySet#toSet: Set[A]` = wrapped instance, NO type param (std `toSet[B]` = `Set.from` → rebuilds non-std
+    sets). Widen: `toSet.toSet[B]`.
 - `CanEqual` given in companion, same type both sides (strict equality; not `Seq` subtype → no std one applies). No
   `NonEmptyVec` vs `Vector` `CanEqual` → compare via `.toVector`.
 - Param names = full words (org naming rule): `function`, `predicate`, `operation`, `initial`, `ordering`, ... not

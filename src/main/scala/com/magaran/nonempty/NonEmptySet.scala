@@ -31,23 +31,34 @@ object NonEmptySet {
   def apply[A](element: A, elements: A*): NonEmptySet[A] =
     Set.newBuilder[A].addOne(element).addAll(elements).result()
 
-  /** `elements` as a non-empty set, or `None` when there are none. An immutable `Set` is reused, not copied. */
-  def parse[A](elements: IterableOnce[A]): Option[NonEmptySet[A]] = {
-    val set = Set.from(elements)
-    if (set.isEmpty) None else Some(set)
-  }
+  /** `set` as a non-empty set, or `None` when it is empty. The set itself is kept, whatever its implementation, so a
+    * sorted set or one with its own notion of equality answers membership as it did. `Set` is invariant, so this applies
+    * only at the set's own element type: widening it goes through the `IterableOnce` overload, which rebuilds.
+    */
+  def parse[A](set: Set[A]): Option[NonEmptySet[A]] = if (set.isEmpty) None else Some(set)
 
-  /** `elements` as a non-empty set, for a caller that has already established there is at least one. An immutable
-    * `Set` is reused, not copied.
+  /** `elements` as a non-empty set, or `None` when there are none. Built with `Set.from`, which reuses the standard
+    * library's own unordered sets and rebuilds any other collection, sorted sets included, with ordinary equality.
+    */
+  def parse[A](elements: IterableOnce[A]): Option[NonEmptySet[A]] = parse(Set.from(elements))
+
+  /** `set` as a non-empty set, for a caller that has already established it holds an element. The set itself is kept,
+    * as by the `Set` overload of `parse`.
+    *
+    * @throws IllegalArgumentException
+    *   when the set is empty
+    */
+  def unsafeFrom[A](set: Set[A]): NonEmptySet[A] =
+    if (set.isEmpty) throw new IllegalArgumentException("NonEmptySet.unsafeFrom: no elements, at least one required")
+    else set
+
+  /** `elements` as a non-empty set, for a caller that has already established there is at least one. Built as by the
+    * `IterableOnce` overload of `parse`.
     *
     * @throws IllegalArgumentException
     *   when there are no elements
     */
-  def unsafeFrom[A](elements: IterableOnce[A]): NonEmptySet[A] = {
-    val set = Set.from(elements)
-    if (set.isEmpty) throw new IllegalArgumentException("NonEmptySet.unsafeFrom: no elements, at least one required")
-    else set
-  }
+  def unsafeFrom[A](elements: IterableOnce[A]): NonEmptySet[A] = unsafeFrom(Set.from(elements))
 
   /** `set` as a non-empty set, unchecked: for this library's own code, where non-emptiness is already proven. */
   private[nonempty] def assumeNonEmpty[A](set: Set[A]): NonEmptySet[A] = set
@@ -75,8 +86,11 @@ object NonEmptySet {
 
       // Leaving the type
 
-      /** The elements as a plain `Set`: the same instance, no copy. */
-      def toSet[B >: A]: Set[B] = set.toSet[B]
+      /** The elements as a plain `Set`: the very instance wrapped, so a sorted set or one with its own equality stays
+        * one. No type parameter, unlike `Set#toSet`, which rebuilds whatever is not a standard unordered set: widen
+        * with `toSet.toSet[B]`.
+        */
+      def toSet: Set[A] = set
 
       /** The elements as a non-empty vector, in iteration order. */
       def toVector: NonEmptyVec[A] = NonEmptyVec.assumeNonEmpty(set.toVector)

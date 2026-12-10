@@ -1,5 +1,6 @@
 package com.magaran.nonempty
 
+import scala.collection.immutable.TreeSet
 import scala.collection.mutable
 
 import org.scalatest.funspec.AnyFunSpec
@@ -37,6 +38,25 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
     it("refuses an empty collection when built unchecked") {
       val thrown = the[IllegalArgumentException] thrownBy NonEmptySet.unsafeFrom(Nil)
       thrown.getMessage should include("at least one required")
+    }
+
+    it("keeps a set given at its own element type, sorted or with its own equality") {
+      val caseInsensitive = TreeSet("A")(using Ordering.by[String, String](_.toLowerCase))
+      caseInsensitive.contains("a") shouldBe true
+      val parsed = NonEmptySet.parse(caseInsensitive)
+      parsed.exists(_.contains("a")) shouldBe true
+      parsed.exists(_.toSet eq caseInsensitive) shouldBe true
+      val unchecked = NonEmptySet.unsafeFrom(caseInsensitive)
+      unchecked.contains("a") shouldBe true
+      (unchecked.toSet eq caseInsensitive) shouldBe true
+    }
+
+    it("rebuilds a set whose element type widens, with ordinary equality") {
+      val caseInsensitive                   = TreeSet("A")(using Ordering.by[String, String](_.toLowerCase))
+      val widened: Option[NonEmptySet[Any]] = NonEmptySet.parse[Any](caseInsensitive)
+      widened.exists(_.contains(42)) shouldBe false
+      widened.exists(_.contains("A")) shouldBe true
+      NonEmptySet.unsafeFrom[Any](caseInsensitive).contains(42) shouldBe false
     }
 
     it("checks membership in the set it builds when applied right away, not in the element it was built from") {

@@ -37,3 +37,7 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   (returned 8 for outer of length 1); `NonEmptySet(inner)(inner)` didn't compile. Owner: option A = all extensions
   into nested `object Operations` via given. Rejected B = only `apply` moved (API split in two places). Side effect:
   `Vector#unapply` forwarded (was excluded: in companion it'd make object an extractor).
+- P2 (Set construction): `parse` / `unsafeFrom` / `toSet` all went through `Set.from`, which rebuilds any set not a
+  std unordered one → case-insensitive `TreeSet("A")` lost `contains("a")` + identity. Owner: exact-type `Set[A]`
+  overloads keep instance; `toSet` drops type param, returns instance. Rejected: keep `toSet[B >: A]` + `inline`
+  `summonFrom` (`Set[A] =:= Set[B]` → instance, else rebuild) — machinery for rare widening.
