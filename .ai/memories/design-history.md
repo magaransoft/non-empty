@@ -41,3 +41,5 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   std unordered one → case-insensitive `TreeSet("A")` lost `contains("a")` + identity. Owner: exact-type `Set[A]`
   overloads keep instance; `toSet` drops type param, returns instance. Rejected: keep `toSet[B >: A]` + `inline`
   `summonFrom` (`Set[A] =:= Set[B]` → instance, else rebuild) — machinery for rare widening.
+- P2 (`toList` order): `::(set.head, set.tail.toList)` → `tail` rebuilt rest as hash set → `ListMap` key set listed
+  `1, 5, 10, 6, ...`. Fix: one iterator, both types (Vec not affected, switched for consistency + no `tail` alloc).

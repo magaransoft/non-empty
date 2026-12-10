@@ -95,8 +95,13 @@ object NonEmptySet {
       /** The elements as a non-empty vector, in iteration order. */
       def toVector: NonEmptyVec[A] = NonEmptyVec.assumeNonEmpty(set.toVector)
 
-      /** The elements as a non-empty `List`, in iteration order. */
-      def toList: ::[A] = ::(set.head, set.tail.toList)
+      /** The elements as a non-empty `List`, in iteration order: read from one iterator, since `tail` would rebuild the
+        * rest as a new set, which keeps no order.
+        */
+      def toList: ::[A] = {
+        val elements = set.iterator
+        ::(elements.next(), elements.toList)
+      }
 
       def toSeq: Seq[A]                                      = set.toSeq
       def toIndexedSeq: IndexedSeq[A]                        = set.toIndexedSeq

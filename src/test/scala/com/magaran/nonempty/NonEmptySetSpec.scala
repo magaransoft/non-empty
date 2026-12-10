@@ -1,5 +1,6 @@
 package com.magaran.nonempty
 
+import scala.collection.immutable.ListMap
 import scala.collection.immutable.TreeSet
 import scala.collection.mutable
 
@@ -77,6 +78,12 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       val plain: Set[Int] = numbers.toSet
       plain shouldBe set
       (NonEmptySet.unsafeFrom(set).toSet eq set) shouldBe true
+    }
+
+    it("lists the elements in the set's own iteration order") {
+      val keys = ListMap.from((1 to 10).map(number => number -> number)).keySet
+      NonEmptySet.unsafeFrom(keys).toList shouldBe keys.iterator.toList
+      NonEmptySet.unsafeFrom(keys).toVector.toVector shouldBe keys.iterator.toVector
     }
 
     it("converts to the non-empty Vector and List") {

@@ -92,8 +92,11 @@ object NonEmptyVec {
       /** The elements as a plain `Vector`: the same instance, no copy. */
       def toVector: Vector[A] = vector
 
-      /** The elements as a non-empty `List`. */
-      def toList: ::[A] = ::(vector.head, vector.tail.toList)
+      /** The elements as a non-empty `List`, read from one iterator, with no intermediate `tail` vector. */
+      def toList: ::[A] = {
+        val elements = vector.iterator
+        ::(elements.next(), elements.toList)
+      }
 
       /** The distinct elements as a non-empty set. */
       def toSet[B >: A]: NonEmptySet[B] = NonEmptySet.assumeNonEmpty(vector.toSet[B])
