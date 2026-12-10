@@ -11,19 +11,30 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
 
 ## API
 
-- Every public `Vector` / `Set` method → extension, same name, best result type:
-  - provably non-empty result → non-empty type (`map`, `distinct`, `sortBy`, `appended`, `zipWithIndex`, ...).
-  - may-empty result → plain type (`filter`, `tail`, `init`, `drop`, `take`, `diff`, ...).
+- Every public, non-deprecated `Vector` / `Set` method → extension, same name, best result type:
+  - provably non-empty result → non-empty type (`map`, `distinct`, `sortBy`, `appended`, `zipWithIndex`, `scan*`,
+    `groupBy` values, `grouped` / `sliding` / `permutations` items, `unzip` parts, ...).
+  - may-empty result → plain type (`filter`, `tail`, `init`, `drop`, `take`, `diff`, `patch`, `combinations`,
+    `tails`, `inits`, `subsets`, ...).
+- Extra overloads, only where they improve result type (names + shapes stay std's): `flatMap(A => NonEmptyX[B])`,
+  receiver-nested `flatten` / `transpose` (`NonEmptyX[NonEmptyX[B]]`), `zip(NonEmptyVec | NonEmptySet)`.
 - Removed (meaningless on non-empty) → plain omission → "not a member" compile err: `isEmpty`, `nonEmpty`,
   `headOption`, `lastOption`, `maxOption`, `minOption`, `maxByOption`, `minByOption`, `reduceOption`,
   `reduceLeftOption`, `reduceRightOption`.
+- Also not offered (plumbing): `equals` / `hashCode` / `toString` (Any members, available anyway), `canEqual`,
+  `iterableFactory`, `empty`, `isTraversableAgain`, Vector `className`; Vector `unapply` (method named `unapply` in
+  companion → companion becomes extractor). Source of truth + reasons = `ApiCompletenessSpec` exclusion maps.
 - Deprecated `Vector` / `Set` methods → not forwarded.
 - `toX`: X = own plain counterpart → std type (`NonEmptyVec#toVector: Vector`, `NonEmptySet#toSet: Set`). Else → best
   type (`NonEmptyVec#toSet: NonEmptySet`, `NonEmptySet#toVector: NonEmptyVec`, `toList: ::[A]` on both).
 - NO implicit `Conversion` to `Vector` / `Set`, no `into` → consumer calls `.toVector` / `.toSet`.
-- Construction: `apply(element, elements*)`; `parse(IterableOnce[A]): Option[...]` (input already `Vector` / `Set` →
-  reused, no copy); public `unsafeFrom` → `IllegalArgumentException` on empty.
-- `CanEqual` given in companion (strict equality; not `Seq` subtype → no std one applies).
+- Construction: `apply(element, elements*)`; `parse(IterableOnce[A]): Option[...]` (input already `Vector` / immutable
+  `Set` → reused, no copy); public `unsafeFrom` → `IllegalArgumentException` on empty. `private[nonempty]
+  assumeNonEmpty` = unchecked, lib-internal (cross-type conversions).
+- `CanEqual` given in companion, same type both sides (strict equality; not `Seq` subtype → no std one applies). No
+  `NonEmptyVec` vs `Vector` `CanEqual` → compare via `.toVector`.
+- Param names = full words (org naming rule): `function`, `predicate`, `operation`, `initial`, `ordering`, ... not
+  std's `f`, `p`, `op`, `z`, `ord`. Type param names follow std.
 
 ## Boundaries
 
@@ -31,17 +42,25 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
 - Sky: recognize types natively (schema `minItems`, size constraint annotations, nested elements). SEA: `in` /
   `notIn` overloads w/o empty-collection policy. Both = work in those repos.
 
-## Layout (probe-verified: Scala 3.9.0, app compiler options)
+## Layout (verified: Scala 3.9.0, app compiler options)
 
-- Extensions directly in companion object. Top-level opaque type transparent inside companion → `nonEmpty.head` there
-  = `Vector` member, no recursion.
+- Extensions directly in companion object. Top-level opaque type transparent inside companion → `vector.head` there =
+  `Vector` member, no recursion (specs run every forwarder).
+- Extension `apply(index)` coexists w/ constructor `apply(element, elements*)`: `NonEmptyVec(otherNonEmptyVec)` builds
+  nested value, `numbers(1)` indexes.
+- Right-assoc `+:` / `++:` → extension on left operand (`extension [B](element: B) def +: [A <: B](vector:
+  NonEmptyVec[A])`). Widens like Vector: `"zero" +: numbers` = `NonEmptyVec[Any]`.
 - Overloads differing only in fn result type (`flatMap(A => NonEmptyVec[B])` vs `flatMap(A => IterableOnce[B])`)
   resolve right at call site. Same erasure → `@targetName` on one.
-- `for ... yield` keeps non-empty type (extension `map` / `flatMap`).
+- `lazyZip` → `asInstanceOf` widening `LazyZip2[A, B, this.type]` → `LazyZip2[A, B, Vector[A]]` (`Set[A]`): singleton
+  source type = NonEmptyX, no `BuildFrom` → `lazyZip(...).map` wouldn't compile. Only cast in lib; comment at site.
+- `for ... yield` keeps non-empty type (extension `map` / `flatMap`); guard → `withFilter` → plain type.
 - Never add `Conversion` back: ambiguity vs extensions (`head`, `filter`, `toVector`) + removed methods reachable
   again through it.
 
 ## Completeness test
 
-Reflect `Vector` / `Set` public methods vs extensions. Each = forwarded or in explicit exclusion list (removed /
-deprecated, reason per entry). New std method → test fails until forwarded or excluded.
+`ApiSurface` macro reads `Vector` / `Set` public non-deprecated methods + companion extension methods as `name/shape`
+(term clause sizes, type + using clauses dropped, receiver dropped). `ApiCompletenessSpec`: std minus offered minus
+excluded = empty; offered minus std = empty; exclusions all real + not offered. New std method → fails until forwarded
+or excluded w/ reason. Mutation-checked: removing a forwarder fails it.
