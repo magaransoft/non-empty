@@ -1,0 +1,57 @@
+package com.magaran.nonempty.consumer
+
+import com.magaran.nonempty.NonEmptySet
+import com.magaran.nonempty.NonEmptyVec
+
+/** Code shaped the way an application uses the library, compiled as main code under the applications' full option set:
+  * `-Wunused:all`, `-Wnonunit-statement`, `-Wvalue-discard`, `-Werror`, strict equality, explicit nulls. That it
+  * compiles is the check; nothing here runs.
+  */
+object Usage {
+
+  final case class User(name: String, age: Int) derives CanEqual
+
+  def parsed(candidates: List[User]): Either[String, NonEmptyVec[User]] =
+    NonEmptyVec.parse(candidates) match {
+      case Some(users) => Right(users)
+      case None        => Left("at least one user is required")
+    }
+
+  def names(users: NonEmptyVec[User]): NonEmptyVec[String] = for (user <- users) yield user.name
+
+  def adults(users: NonEmptyVec[User]): Vector[User] = users.filter(_.age >= 18)
+
+  def adultNames(users: NonEmptyVec[User]): Vector[String] = for (user <- users if user.age >= 18) yield user.name
+
+  def oldest(users: NonEmptyVec[User]): User = users.maxBy(_.age)
+
+  def totalAge(users: NonEmptyVec[User]): Int = users.map(_.age).sum
+
+  def byAge(users: NonEmptyVec[User]): Map[Int, NonEmptyVec[User]] = users.groupBy(_.age)
+
+  def youngestFirst(users: NonEmptyVec[User]): ::[User] = users.sortBy(_.age).toList
+
+  def withGuest(users: NonEmptyVec[User]): NonEmptyVec[User] = User("guest", 0) +: users
+
+  def distinctAges(users: NonEmptyVec[User]): NonEmptySet[Int] = users.map(_.age).toSet
+
+  def sameUsers(left: NonEmptyVec[User], right: NonEmptyVec[User]): Boolean = left == right
+
+  def assignments(users: NonEmptyVec[User], roles: NonEmptySet[String]): NonEmptyVec[(User, String)] = users.zip(roles)
+
+  def everyRole(users: NonEmptyVec[User], rolesOf: User => NonEmptySet[String]): NonEmptySet[String] =
+    users.toSet.flatMap(rolesOf)
+
+  def someRoles(users: NonEmptyVec[User], rolesOf: User => List[String]): Vector[String] = users.flatMap(rolesOf)
+
+  /** A method of the application's that takes a plain Vector receives `.toVector`. */
+  def listed(names: Vector[String]): String = names.mkString(", ")
+
+  def listedNames(users: NonEmptyVec[User]): String = listed(names(users).toVector)
+
+  def visited(users: NonEmptyVec[User]): Vector[String] = {
+    val visits = Vector.newBuilder[String]
+    users.foreach(user => visits += user.name)
+    visits.result()
+  }
+}

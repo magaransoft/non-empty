@@ -1,0 +1,397 @@
+package com.magaran.nonempty
+
+import scala.collection.mutable
+import scala.collection.Searching.Found
+
+import org.scalatest.funspec.AnyFunSpec
+import org.scalatest.matchers.should.Matchers
+
+/** Every extension method answers what the same `Vector` method answers. Each result is ascribed its type, so the
+  * spec pins the result types too: `NonEmptyVec` where an element is guaranteed, a plain `Vector` where none is.
+  */
+class NonEmptyVecSpec extends AnyFunSpec with Matchers {
+
+  private val vector: Vector[Int]       = Vector(3, 1, 2, 3)
+  private val numbers: NonEmptyVec[Int] = NonEmptyVec(3, 1, 2, 3)
+
+  describe("construction") {
+    it("builds from an element and more") {
+      NonEmptyVec(3, 1, 2, 3).toVector shouldBe vector
+      NonEmptyVec(7).toVector shouldBe Vector(7)
+    }
+
+    it("parses a non-empty collection, reusing a Vector") {
+      NonEmptyVec.parse(List(1, 2)).map(_.toVector) shouldBe Some(Vector(1, 2))
+      NonEmptyVec.parse(vector).exists(_.toVector eq vector) shouldBe true
+    }
+
+    it("parses an empty collection to None") {
+      NonEmptyVec.parse(Vector.empty[Int]) shouldBe None
+      NonEmptyVec.parse(Iterator.empty[Int]) shouldBe None
+    }
+
+    it("builds unchecked from a non-empty collection, reusing a Vector") {
+      NonEmptyVec.unsafeFrom(List(1, 2)).toVector shouldBe Vector(1, 2)
+      (NonEmptyVec.unsafeFrom(vector).toVector eq vector) shouldBe true
+    }
+
+    it("refuses an empty collection when built unchecked") {
+      val thrown = the[IllegalArgumentException] thrownBy NonEmptyVec.unsafeFrom(List.empty[Int])
+      thrown.getMessage should include("at least one required")
+    }
+  }
+
+  describe("equality") {
+    it("compares two non-empty vectors element by element") {
+      (NonEmptyVec(1, 2) == NonEmptyVec(1, 2)) shouldBe true
+      (NonEmptyVec(1, 2) == NonEmptyVec(2, 1)) shouldBe false
+      (NonEmptyVec("a") != NonEmptyVec("b")) shouldBe true
+    }
+  }
+
+  describe("leaving the type") {
+    it("gives back the very Vector it wraps") {
+      val plain: Vector[Int] = numbers.toVector
+      plain shouldBe vector
+      (NonEmptyVec.unsafeFrom(vector).toVector eq vector) shouldBe true
+    }
+
+    it("converts to the non-empty List and Set") {
+      val list: ::[Int] = numbers.toList
+      list shouldBe List(3, 1, 2, 3)
+      val set: NonEmptySet[Int] = numbers.toSet
+      set.toSet shouldBe Set(1, 2, 3)
+      val widened: NonEmptySet[Any] = numbers.toSet[Any]
+      widened.size shouldBe 3
+    }
+
+    it("converts to the other collections as Vector does") {
+      val sequence: Vector[Int] = numbers.toSeq
+      sequence shouldBe vector
+      numbers.toIndexedSeq shouldBe vector.toIndexedSeq
+      numbers.toArray.toVector shouldBe vector
+      numbers.toBuffer shouldBe mutable.Buffer(3, 1, 2, 3)
+      NonEmptyVec((1, "a"), (2, "b")).toMap shouldBe Map(1 -> "a", 2 -> "b")
+      numbers.to(List) shouldBe vector.toList
+      numbers.iterator.toVector shouldBe vector
+      numbers.reverseIterator.toVector shouldBe vector.reverse
+      numbers.view.map(_ * 2).toVector shouldBe vector.map(_ * 2)
+      numbers.stepper.estimateSize shouldBe 4
+    }
+
+    it("zips lazily, building a Vector") {
+      val sums: Vector[Int] = numbers.lazyZip(List(10, 20)).map(_ + _)
+      sums shouldBe Vector(13, 21)
+    }
+  }
+
+  describe("element access and size") {
+    it("answers as Vector does") {
+      numbers(1) shouldBe 1
+      numbers.head shouldBe 3
+      numbers.last shouldBe 3
+      numbers.length shouldBe 4
+      numbers.size shouldBe 4
+      numbers.knownSize shouldBe vector.knownSize
+      numbers.lengthCompare(3) shouldBe vector.lengthCompare(3)
+      numbers.lengthCompare(List(1, 2, 3, 4, 5)) shouldBe vector.lengthCompare(List(1, 2, 3, 4, 5))
+      (numbers.lengthIs > 3) shouldBe true
+      numbers.sizeCompare(5) shouldBe vector.sizeCompare(5)
+      numbers.sizeCompare(List(1, 2, 3, 4)) shouldBe 0
+      (numbers.sizeIs <= 4) shouldBe true
+      numbers.indices shouldBe vector.indices
+      numbers.isDefinedAt(3) shouldBe true
+      numbers.isDefinedAt(4) shouldBe false
+      numbers.lift(2) shouldBe Some(2)
+      numbers.lift(9) shouldBe None
+    }
+  }
+
+  describe("growing and updating") {
+    it("keeps the vector non-empty") {
+      val appended: NonEmptyVec[Int] = numbers.appended(4)
+      appended.toVector shouldBe vector.appended(4)
+      val appendedOperator: NonEmptyVec[Int] = numbers :+ 4
+      appendedOperator.toVector shouldBe (vector :+ 4)
+      val prepended: NonEmptyVec[Int] = numbers.prepended(0)
+      prepended.toVector shouldBe vector.prepended(0)
+      val prependedOperator: NonEmptyVec[Int] = 0 +: numbers
+      prependedOperator.toVector shouldBe (0 +: vector)
+      val appendedAll: NonEmptyVec[Int] = numbers.appendedAll(List(4, 5))
+      appendedAll.toVector shouldBe vector.appendedAll(List(4, 5))
+      val appendedAllOperator: NonEmptyVec[Int] = numbers :++ List(4)
+      appendedAllOperator.toVector shouldBe (vector :++ List(4))
+      val concatenated: NonEmptyVec[Int] = numbers ++ Nil
+      concatenated.toVector shouldBe vector
+      val concat: NonEmptyVec[Int] = numbers.concat(List(4))
+      concat.toVector shouldBe vector.concat(List(4))
+      val prependedAll: NonEmptyVec[Int] = numbers.prependedAll(List(0))
+      prependedAll.toVector shouldBe vector.prependedAll(List(0))
+      val prependedAllOperator: NonEmptyVec[Int] = List(0, 0) ++: numbers
+      prependedAllOperator.toVector shouldBe (List(0, 0) ++: vector)
+      val padded: NonEmptyVec[Int] = numbers.padTo(6, 0)
+      padded.toVector shouldBe vector.padTo(6, 0)
+      val updated: NonEmptyVec[Int] = numbers.updated(0, 9)
+      updated.toVector shouldBe vector.updated(0, 9)
+    }
+
+    it("widens the element type as Vector does") {
+      val prepended: NonEmptyVec[Any] = "zero" +: numbers
+      prepended.head.toString shouldBe "zero"
+      val appended: NonEmptyVec[Any] = numbers :+ "four"
+      appended.last.toString shouldBe "four"
+      val prependedAll: NonEmptyVec[Any] = List("zero") ++: numbers
+      prependedAll.head.toString shouldBe "zero"
+    }
+
+    it("returns a Vector when patching, which can remove every element") {
+      val patched: Vector[Int] = numbers.patch(0, Nil, 4)
+      patched shouldBe empty
+    }
+  }
+
+  describe("transforming") {
+    it("keeps the vector non-empty with one result per element, or a reordering") {
+      val mapped: NonEmptyVec[Int] = numbers.map(_ * 10)
+      mapped.toVector shouldBe vector.map(_ * 10)
+      val distinct: NonEmptyVec[Int] = numbers.distinct
+      distinct.toVector shouldBe vector.distinct
+      val distinctBy: NonEmptyVec[Int] = numbers.distinctBy(_ % 2)
+      distinctBy.toVector shouldBe vector.distinctBy(_ % 2)
+      val reversed: NonEmptyVec[Int] = numbers.reverse
+      reversed.toVector shouldBe vector.reverse
+      val sorted: NonEmptyVec[Int] = numbers.sorted
+      sorted.toVector shouldBe vector.sorted
+      val sortedBy: NonEmptyVec[Int] = numbers.sortBy(number => -number)
+      sortedBy.toVector shouldBe vector.sortBy(number => -number)
+      val sortedWith: NonEmptyVec[Int] = numbers.sortWith(_ > _)
+      sortedWith.toVector shouldBe vector.sortWith(_ > _)
+      val indexed: NonEmptyVec[(Int, Int)] = numbers.zipWithIndex
+      indexed.toVector shouldBe vector.zipWithIndex
+      val scanned: NonEmptyVec[Int] = numbers.scan(0)(_ + _)
+      scanned.toVector shouldBe vector.scan(0)(_ + _)
+      val scannedLeft: NonEmptyVec[String] = numbers.scanLeft("")(_ + _)
+      scannedLeft.toVector shouldBe vector.scanLeft("")(_ + _)
+      val scannedRight: NonEmptyVec[String] = numbers.scanRight("")(_.toString + _)
+      scannedRight.toVector shouldBe vector.scanRight("")(_.toString + _)
+      val seen                     = mutable.ArrayBuffer.empty[Int]
+      val tapped: NonEmptyVec[Int] = numbers.tapEach(number => seen += number)
+      tapped.toVector shouldBe vector
+      seen.toVector shouldBe vector
+    }
+
+    it("maps in a for comprehension, keeping the vector non-empty") {
+      val doubled: NonEmptyVec[Int] = for (number <- numbers) yield number * 2
+      doubled.toVector shouldBe vector.map(_ * 2)
+      val pairs: NonEmptyVec[(Int, String)] = for {
+        number <- numbers
+        letter <- NonEmptyVec("a", "b")
+      } yield (number, letter)
+      pairs.length shouldBe 8
+    }
+
+    it("flat-maps to non-empty vectors into a non-empty vector") {
+      val doubled: NonEmptyVec[Int] = numbers.flatMap(number => NonEmptyVec(number, number))
+      doubled.toVector shouldBe vector.flatMap(number => Vector(number, number))
+    }
+
+    it("flat-maps to collections that may be empty into a Vector") {
+      val evens: Vector[Int] = numbers.flatMap(number => if (number % 2 == 0) List(number) else Nil)
+      evens shouldBe Vector(2)
+    }
+
+    it("flattens non-empty vectors into a non-empty vector, other collections into a Vector") {
+      val nested: NonEmptyVec[NonEmptyVec[Int]] = NonEmptyVec(NonEmptyVec(1, 2), NonEmptyVec(3))
+      val flat: NonEmptyVec[Int]                = nested.flatten
+      flat.toVector shouldBe Vector(1, 2, 3)
+      val fromLists: Vector[Int] = NonEmptyVec(List(1), Nil).flatten
+      fromLists shouldBe Vector(1)
+    }
+
+    it("transposes non-empty rows into non-empty columns, other rows into Vectors") {
+      val rows: NonEmptyVec[NonEmptyVec[Int]]    = NonEmptyVec(NonEmptyVec(1, 2), NonEmptyVec(3, 4))
+      val columns: NonEmptyVec[NonEmptyVec[Int]] = rows.transpose
+      columns.map(_.toVector).toVector shouldBe Vector(Vector(1, 3), Vector(2, 4))
+      val fromLists: Vector[Vector[Int]] = NonEmptyVec(List(1, 2), List(3, 4)).transpose
+      fromLists shouldBe Vector(Vector(1, 3), Vector(2, 4))
+    }
+
+    it("zips with a non-empty collection into a non-empty vector, with others into a Vector") {
+      val withVector: NonEmptyVec[(Int, String)] = numbers.zip(NonEmptyVec("a", "b"))
+      withVector.toVector shouldBe Vector((3, "a"), (1, "b"))
+      val withSet: NonEmptyVec[(Int, String)] = numbers.zip(NonEmptySet("a"))
+      withSet.toVector shouldBe Vector((3, "a"))
+      val withList: Vector[(Int, String)] = numbers.zip(List.empty[String])
+      withList shouldBe empty
+      val withAll: NonEmptyVec[(Int, String)] = numbers.zipAll(List("a"), 0, "-")
+      withAll.toVector shouldBe vector.zipAll(List("a"), 0, "-")
+    }
+
+    it("unzips into non-empty vectors") {
+      val (numbersPart, lettersPart)           = NonEmptyVec((1, "a"), (2, "b")).unzip
+      val unzippedNumbers: NonEmptyVec[Int]    = numbersPart
+      val unzippedLetters: NonEmptyVec[String] = lettersPart
+      unzippedNumbers.toVector shouldBe Vector(1, 2)
+      unzippedLetters.toVector shouldBe Vector("a", "b")
+      val (first, second, third)       = NonEmptyVec((1, "a", true)).unzip3
+      val firsts: NonEmptyVec[Int]     = first
+      val seconds: NonEmptyVec[String] = second
+      val thirds: NonEmptyVec[Boolean] = third
+      (firsts.head, seconds.head, thirds.head) shouldBe (1, "a", true)
+    }
+
+    it("collects into a Vector") {
+      val collected: Vector[Int] = numbers.collect { case number if number > 2 => number }
+      collected shouldBe Vector(3, 3)
+    }
+  }
+
+  describe("grouping") {
+    it("keeps every group, window and permutation non-empty") {
+      val byParity: Map[Int, NonEmptyVec[Int]] = numbers.groupBy(_ % 2)
+      byParity.view.mapValues(_.toVector).toMap shouldBe vector.groupBy(_ % 2)
+      val mapped: Map[Int, NonEmptyVec[String]] = numbers.groupMap(_ % 2)(_.toString)
+      mapped.view.mapValues(_.toVector).toMap shouldBe vector.groupMap(_ % 2)(_.toString)
+      numbers.groupMapReduce(_ % 2)(identity)(_ + _) shouldBe vector.groupMapReduce(_ % 2)(identity)(_ + _)
+      val grouped: Iterator[NonEmptyVec[Int]] = numbers.grouped(3)
+      grouped.map(_.toVector).toVector shouldBe vector.grouped(3).toVector
+      val sliding: Iterator[NonEmptyVec[Int]] = numbers.sliding(2)
+      sliding.map(_.toVector).toVector shouldBe vector.sliding(2).toVector
+      val stepped: Iterator[NonEmptyVec[Int]] = numbers.sliding(2, 3)
+      stepped.map(_.toVector).toVector shouldBe vector.sliding(2, 3).toVector
+      val permutations: Iterator[NonEmptyVec[Int]] = numbers.permutations
+      permutations.map(_.toVector).toVector shouldBe vector.permutations.toVector
+    }
+
+    it("yields plain Vectors where Vector yields an empty one") {
+      val combinations: Iterator[Vector[Int]] = numbers.combinations(0)
+      combinations.toVector shouldBe Vector(Vector.empty)
+      numbers.combinations(2).toVector shouldBe vector.combinations(2).toVector
+      val tails: Iterator[Vector[Int]] = numbers.tails
+      tails.toVector shouldBe vector.tails.toVector
+      val inits: Iterator[Vector[Int]] = numbers.inits
+      inits.toVector shouldBe vector.inits.toVector
+    }
+  }
+
+  describe("selecting") {
+    it("returns a plain Vector, which may be empty") {
+      val nothing: Vector[Int] = numbers.filter(_ > 9)
+      nothing shouldBe empty
+      numbers.filterNot(_ == 3) shouldBe vector.filterNot(_ == 3)
+      val guarded: Vector[Int] = for (number <- numbers if number > 1) yield number
+      guarded shouldBe Vector(3, 2, 3)
+      numbers.partition(_ > 2) shouldBe vector.partition(_ > 2)
+      numbers.partitionMap(number => if (number > 2) Left(number) else Right(number.toString)) shouldBe
+        vector.partitionMap(number => if (number > 2) Left(number) else Right(number.toString))
+      numbers.span(_ > 2) shouldBe vector.span(_ > 2)
+      numbers.splitAt(1) shouldBe vector.splitAt(1)
+      numbers.take(2) shouldBe vector.take(2)
+      numbers.takeRight(2) shouldBe vector.takeRight(2)
+      numbers.takeWhile(_ > 2) shouldBe vector.takeWhile(_ > 2)
+      numbers.drop(4) shouldBe empty
+      numbers.dropRight(1) shouldBe vector.dropRight(1)
+      numbers.dropWhile(_ > 2) shouldBe vector.dropWhile(_ > 2)
+      numbers.slice(1, 3) shouldBe vector.slice(1, 3)
+      NonEmptyVec(1).tail shouldBe empty
+      NonEmptyVec(1).init shouldBe empty
+      numbers.diff(List(3)) shouldBe vector.diff(List(3))
+      numbers.intersect(List(3, 2)) shouldBe vector.intersect(List(3, 2))
+    }
+  }
+
+  describe("folding and reducing") {
+    it("answers without an Option") {
+      numbers.fold(0)(_ + _) shouldBe 9
+      numbers.foldLeft("")(_ + _) shouldBe "3123"
+      numbers.foldRight("")(_.toString + _) shouldBe "3123"
+      numbers.reduce(_ + _) shouldBe 9
+      numbers.reduceLeft(_ - _) shouldBe vector.reduceLeft(_ - _)
+      numbers.reduceRight(_ - _) shouldBe vector.reduceRight(_ - _)
+      numbers.max shouldBe 3
+      numbers.min shouldBe 1
+      numbers.maxBy(number => -number) shouldBe 1
+      numbers.minBy(number => -number) shouldBe 3
+      numbers.sum shouldBe 9
+      numbers.product shouldBe 18
+    }
+  }
+
+  describe("querying") {
+    it("answers as Vector does") {
+      numbers.count(_ == 3) shouldBe 2
+      numbers.exists(_ == 2) shouldBe true
+      numbers.forall(_ > 0) shouldBe true
+      numbers.find(_ < 3) shouldBe Some(1)
+      numbers.findLast(_ > 1) shouldBe Some(3)
+      numbers.collectFirst { case number if number < 3 => number * 10 } shouldBe Some(10)
+      val seen = mutable.ArrayBuffer.empty[Int]
+      numbers.foreach(number => seen += number)
+      seen.toVector shouldBe vector
+      numbers.contains(2) shouldBe true
+      numbers.containsSlice(List(1, 2)) shouldBe true
+      numbers.sameElements(List(3, 1, 2, 3)) shouldBe true
+      numbers.startsWith(List(3, 1)) shouldBe true
+      numbers.startsWith(List(1, 2), 1) shouldBe true
+      numbers.endsWith(List(2, 3)) shouldBe true
+      numbers.corresponds(Iterator(4, 2, 3, 4))(_ < _) shouldBe true
+      numbers.corresponds(List(4, 2, 3, 4))(_ < _) shouldBe true
+    }
+
+    it("finds indices as Vector does") {
+      numbers.indexOf(3) shouldBe 0
+      numbers.indexOf(3, 1) shouldBe 3
+      numbers.indexOfSlice(List(2, 3)) shouldBe 2
+      numbers.indexOfSlice(List(3), 1) shouldBe 3
+      numbers.indexWhere(_ < 3) shouldBe 1
+      numbers.indexWhere(_ > 2, 1) shouldBe 3
+      numbers.lastIndexOf(3) shouldBe 3
+      numbers.lastIndexOf(3, 2) shouldBe 0
+      numbers.lastIndexOfSlice(List(3)) shouldBe 3
+      numbers.lastIndexOfSlice(List(3), 2) shouldBe 0
+      numbers.lastIndexWhere(_ < 3) shouldBe 2
+      numbers.lastIndexWhere(_ > 2, 2) shouldBe 0
+      numbers.segmentLength(_ > 2) shouldBe 1
+      numbers.segmentLength(_ < 3, 1) shouldBe 2
+      NonEmptyVec(1, 2, 3).search(2) shouldBe a[Found]
+      NonEmptyVec(1, 2, 3).search(2).insertionPoint shouldBe 1
+      NonEmptyVec(1, 2, 3).search(3, 0, 2).insertionPoint shouldBe Vector(1, 2, 3).search(3, 0, 2).insertionPoint
+    }
+  }
+
+  describe("rendering and copying") {
+    it("renders and copies as Vector does") {
+      numbers.mkString shouldBe "3123"
+      numbers.mkString(",") shouldBe "3,1,2,3"
+      numbers.mkString("[", ",", "]") shouldBe "[3,1,2,3]"
+      val builder = new mutable.StringBuilder
+      (numbers.addString(builder) eq builder) shouldBe true
+      builder.toString shouldBe "3123"
+      numbers.addString(new mutable.StringBuilder, "-").toString shouldBe "3-1-2-3"
+      numbers.addString(new mutable.StringBuilder, "<", "-", ">").toString shouldBe "<3-1-2-3>"
+      val destination = Array.fill(6)(0)
+      numbers.copyToArray(destination) shouldBe 4
+      numbers.copyToArray(destination, 4) shouldBe 2
+      numbers.copyToArray(destination, 0, 1) shouldBe 1
+      destination.toVector shouldBe Vector(3, 1, 2, 3, 3, 1)
+    }
+  }
+
+  describe("as a partial function from index to element") {
+    it("composes as Vector does") {
+      numbers.andThen((number: Int) => number * 2)(0) shouldBe 6
+      val onlyThree: PartialFunction[Int, String] = { case 3 => "three" }
+      numbers.andThen(onlyThree).isDefinedAt(1) shouldBe false
+      numbers.compose((text: String) => text.length)("ab") shouldBe 2
+      val first: PartialFunction[String, Int] = { case "first" => 0 }
+      numbers.compose(first)("first") shouldBe 3
+      val fallback: PartialFunction[Int, Int] = { case _ => -1 }
+      numbers.orElse(fallback)(9) shouldBe -1
+      numbers.applyOrElse(9, (_: Int) => -1) shouldBe -1
+      val seen = mutable.ArrayBuffer.empty[Int]
+      numbers.runWith(number => seen += number)(1) shouldBe true
+      seen.toVector shouldBe Vector(1)
+      numbers.elementWise.unapplySeq(Seq(0, 2)) shouldBe Some(Seq(3, 2))
+    }
+  }
+}

@@ -1,0 +1,316 @@
+package com.magaran.nonempty
+
+import scala.collection.mutable
+
+import org.scalatest.funspec.AnyFunSpec
+import org.scalatest.matchers.should.Matchers
+
+/** Every extension method answers what the same `Set` method answers. Each result is ascribed its type, so the spec
+  * pins the result types too: `NonEmptySet` where an element is guaranteed, a plain `Set` where none is.
+  */
+class NonEmptySetSpec extends AnyFunSpec with Matchers {
+
+  private val set: Set[Int]             = Set(1, 2, 3)
+  private val numbers: NonEmptySet[Int] = NonEmptySet(1, 2, 3)
+
+  describe("construction") {
+    it("builds from an element and more, dropping duplicates") {
+      NonEmptySet(1, 2, 3, 3).toSet shouldBe set
+      NonEmptySet(7).toSet shouldBe Set(7)
+    }
+
+    it("parses a non-empty collection, reusing an immutable Set") {
+      NonEmptySet.parse(List(1, 1, 2)).map(_.toSet) shouldBe Some(Set(1, 2))
+      NonEmptySet.parse(set).exists(_.toSet eq set) shouldBe true
+    }
+
+    it("parses an empty collection to None") {
+      NonEmptySet.parse(Set.empty[Int]) shouldBe None
+      NonEmptySet.parse(Iterator.empty[Int]) shouldBe None
+    }
+
+    it("builds unchecked from a non-empty collection, reusing an immutable Set") {
+      NonEmptySet.unsafeFrom(List(2, 1)).toSet shouldBe Set(1, 2)
+      (NonEmptySet.unsafeFrom(set).toSet eq set) shouldBe true
+    }
+
+    it("refuses an empty collection when built unchecked") {
+      val thrown = the[IllegalArgumentException] thrownBy NonEmptySet.unsafeFrom(Nil)
+      thrown.getMessage should include("at least one required")
+    }
+  }
+
+  describe("equality") {
+    it("compares two non-empty sets by their elements") {
+      (NonEmptySet(1, 2) == NonEmptySet(2, 1)) shouldBe true
+      (NonEmptySet("a") != NonEmptySet("b")) shouldBe true
+    }
+  }
+
+  describe("leaving the type") {
+    it("gives back the very Set it wraps") {
+      val plain: Set[Int] = numbers.toSet
+      plain shouldBe set
+      (NonEmptySet.unsafeFrom(set).toSet eq set) shouldBe true
+    }
+
+    it("converts to the non-empty Vector and List") {
+      val vector: NonEmptyVec[Int] = numbers.toVector
+      vector.toVector.sorted shouldBe Vector(1, 2, 3)
+      val list: ::[Int] = numbers.toList
+      list.sorted shouldBe List(1, 2, 3)
+    }
+
+    it("converts to the other collections as Set does") {
+      numbers.toSeq.sorted shouldBe Seq(1, 2, 3)
+      numbers.toIndexedSeq.sorted shouldBe IndexedSeq(1, 2, 3)
+      numbers.toArray.toSet shouldBe set
+      numbers.toBuffer.toSet shouldBe set
+      NonEmptySet((1, "a")).toMap shouldBe Map(1 -> "a")
+      numbers.to(List).sorted shouldBe List(1, 2, 3)
+      numbers.iterator.toSet shouldBe set
+      numbers.view.map(_ * 2).toSet shouldBe Set(2, 4, 6)
+      numbers.stepper.estimateSize shouldBe set.stepper.estimateSize
+    }
+
+    it("zips lazily, building a Set") {
+      val sums: Set[Int] = NonEmptySet(1).lazyZip(List(10)).map(_ + _)
+      sums shouldBe Set(11)
+    }
+  }
+
+  describe("membership and size") {
+    it("answers as Set does") {
+      numbers(2) shouldBe true
+      numbers(9) shouldBe false
+      numbers.contains(3) shouldBe true
+      numbers.subsetOf(Set(1, 2, 3, 4)) shouldBe true
+      set.contains(numbers.head) shouldBe true
+      set.contains(numbers.last) shouldBe true
+      numbers.size shouldBe 3
+      numbers.knownSize shouldBe set.knownSize
+      numbers.sizeCompare(2) shouldBe set.sizeCompare(2)
+      numbers.sizeCompare(List(1, 2, 3)) shouldBe 0
+      (numbers.sizeIs == 3) shouldBe true
+    }
+  }
+
+  describe("adding") {
+    it("keeps the set non-empty") {
+      val plus: NonEmptySet[Int] = numbers + 4
+      plus.toSet shouldBe set + 4
+      val included: NonEmptySet[Int] = numbers.incl(4)
+      included.toSet shouldBe set.incl(4)
+      val concatenated: NonEmptySet[Int] = numbers ++ List(4, 5)
+      concatenated.toSet shouldBe set ++ List(4, 5)
+      val concat: NonEmptySet[Int] = numbers.concat(Nil)
+      concat.toSet shouldBe set
+      val united: NonEmptySet[Int] = numbers.union(Set(9))
+      united.toSet shouldBe set.union(Set(9))
+      val unitedOperator: NonEmptySet[Int] = numbers | Set(9)
+      unitedOperator.toSet shouldBe (set | Set(9))
+    }
+
+    it("widens the element type when concatenating, as Set does") {
+      val mixed: NonEmptySet[Any] = numbers ++ List("four")
+      mixed.size shouldBe 4
+    }
+  }
+
+  describe("removing") {
+    it("returns a plain Set, which may be empty") {
+      val minus: Set[Int] = NonEmptySet(1) - 1
+      minus shouldBe empty
+      numbers.excl(1) shouldBe set.excl(1)
+      (numbers -- List(1, 2, 3)) shouldBe empty
+      numbers.removedAll(List(1)) shouldBe set.removedAll(List(1))
+      numbers.diff(Set(1)) shouldBe set.diff(Set(1))
+      (numbers &~ Set(1)) shouldBe (set &~ Set(1))
+      numbers.intersect(Set(9)) shouldBe empty
+      (numbers & Set(2)) shouldBe Set(2)
+    }
+  }
+
+  describe("transforming") {
+    it("keeps the set non-empty with one result per element") {
+      val mapped: NonEmptySet[Int] = numbers.map(_ % 2)
+      mapped.toSet shouldBe set.map(_ % 2)
+      val indexed: NonEmptySet[(Int, Int)] = numbers.zipWithIndex
+      indexed.toSet shouldBe set.zipWithIndex
+      val scanned: NonEmptySet[Int] = numbers.scan(0)(_ + _)
+      scanned.toSet shouldBe set.scan(0)(_ + _)
+      val scannedLeft: NonEmptySet[Int] = numbers.scanLeft(0)(_ + _)
+      scannedLeft.toSet shouldBe set.scanLeft(0)(_ + _)
+      val scannedRight: NonEmptySet[Int] = numbers.scanRight(0)(_ + _)
+      scannedRight.toSet shouldBe set.scanRight(0)(_ + _)
+      val seen                     = mutable.Set.empty[Int]
+      val tapped: NonEmptySet[Int] = numbers.tapEach(number => seen += number)
+      tapped.toSet shouldBe set
+      seen.toSet shouldBe set
+    }
+
+    it("maps in a for comprehension, keeping the set non-empty") {
+      val parities: NonEmptySet[Int] = for (number <- numbers) yield number % 2
+      parities.toSet shouldBe Set(0, 1)
+    }
+
+    it("flat-maps to non-empty sets into a non-empty set, to others into a Set") {
+      val both: NonEmptySet[Int] = numbers.flatMap(number => NonEmptySet(number, -number))
+      both.toSet shouldBe set.flatMap(number => Set(number, -number))
+      val evens: Set[Int] = numbers.flatMap(number => if (number % 2 == 0) List(number) else Nil)
+      evens shouldBe Set(2)
+    }
+
+    it("flattens non-empty sets into a non-empty set, other collections into a Set") {
+      val nested: NonEmptySet[NonEmptySet[Int]] = NonEmptySet(NonEmptySet(1, 2), NonEmptySet(3))
+      val flat: NonEmptySet[Int]                = nested.flatten
+      flat.toSet shouldBe set
+      val fromLists: Set[Int] = NonEmptySet(List(1), Nil).flatten
+      fromLists shouldBe Set(1)
+    }
+
+    it("transposes as Set does") {
+      val rows: NonEmptySet[NonEmptySet[Int]]    = NonEmptySet(NonEmptySet(1))
+      val columns: NonEmptySet[NonEmptySet[Int]] = rows.transpose
+      columns.map(_.toSet).toSet shouldBe Set(Set(1))
+      val fromLists: Set[Set[Int]] = NonEmptySet(List(1, 2)).transpose
+      fromLists shouldBe Set(Set(1), Set(2))
+    }
+
+    it("zips with a non-empty collection into a non-empty set, with others into a Set") {
+      val withSet: NonEmptySet[(Int, String)] = NonEmptySet(1).zip(NonEmptySet("a"))
+      withSet.toSet shouldBe Set((1, "a"))
+      val withVector: NonEmptySet[(Int, String)] = NonEmptySet(1).zip(NonEmptyVec("a", "b"))
+      withVector.toSet shouldBe Set((1, "a"))
+      val withList: Set[(Int, String)] = numbers.zip(List.empty[String])
+      withList shouldBe empty
+      val withAll: NonEmptySet[(Int, String)] = NonEmptySet(1).zipAll(List("a", "b"), 0, "-")
+      withAll.toSet shouldBe Set((1, "a"), (0, "b"))
+    }
+
+    it("unzips into non-empty sets") {
+      val (numbersPart, lettersPart)           = NonEmptySet((1, "a"), (2, "b")).unzip
+      val unzippedNumbers: NonEmptySet[Int]    = numbersPart
+      val unzippedLetters: NonEmptySet[String] = lettersPart
+      unzippedNumbers.toSet shouldBe Set(1, 2)
+      unzippedLetters.toSet shouldBe Set("a", "b")
+      val (first, second, third)       = NonEmptySet((1, "a", true)).unzip3
+      val firsts: NonEmptySet[Int]     = first
+      val seconds: NonEmptySet[String] = second
+      val thirds: NonEmptySet[Boolean] = third
+      (firsts.head, seconds.head, thirds.head) shouldBe (1, "a", true)
+    }
+
+    it("collects into a Set") {
+      val collected: Set[Int] = numbers.collect { case number if number > 1 => number }
+      collected shouldBe Set(2, 3)
+    }
+  }
+
+  describe("grouping") {
+    it("keeps every group and window non-empty") {
+      val byParity: Map[Int, NonEmptySet[Int]] = numbers.groupBy(_ % 2)
+      byParity.view.mapValues(_.toSet).toMap shouldBe set.groupBy(_ % 2)
+      val mapped: Map[Int, NonEmptySet[String]] = numbers.groupMap(_ % 2)(_.toString)
+      mapped.view.mapValues(_.toSet).toMap shouldBe set.groupMap(_ % 2)(_.toString)
+      numbers.groupMapReduce(_ % 2)(identity)(_ + _) shouldBe set.groupMapReduce(_ % 2)(identity)(_ + _)
+      val grouped: Iterator[NonEmptySet[Int]] = numbers.grouped(2)
+      grouped.map(_.toSet).toVector shouldBe set.grouped(2).toVector
+      val sliding: Iterator[NonEmptySet[Int]] = numbers.sliding(2)
+      sliding.map(_.toSet).toVector shouldBe set.sliding(2).toVector
+      val stepped: Iterator[NonEmptySet[Int]] = numbers.sliding(1, 2)
+      stepped.map(_.toSet).toVector shouldBe set.sliding(1, 2).toVector
+    }
+
+    it("yields plain Sets where Set yields an empty one") {
+      val subsets: Iterator[Set[Int]] = numbers.subsets()
+      subsets.toSet shouldBe set.subsets().toSet
+      val ofSize: Iterator[Set[Int]] = numbers.subsets(0)
+      ofSize.toVector shouldBe Vector(Set.empty[Int])
+      val tails: Iterator[Set[Int]] = numbers.tails
+      tails.toVector shouldBe set.tails.toVector
+      val inits: Iterator[Set[Int]] = numbers.inits
+      inits.toVector shouldBe set.inits.toVector
+    }
+  }
+
+  describe("selecting") {
+    it("returns a plain Set, which may be empty") {
+      val nothing: Set[Int] = numbers.filter(_ > 9)
+      nothing shouldBe empty
+      numbers.filterNot(_ == 3) shouldBe Set(1, 2)
+      val guarded: Set[Int] = for (number <- numbers if number > 1) yield number
+      guarded shouldBe Set(2, 3)
+      numbers.partition(_ > 1) shouldBe set.partition(_ > 1)
+      numbers.partitionMap(number => if (number > 1) Left(number) else Right(number.toString)) shouldBe
+        set.partitionMap(number => if (number > 1) Left(number) else Right(number.toString))
+      numbers.span(_ > 0) shouldBe set.span(_ > 0)
+      numbers.splitAt(1) shouldBe set.splitAt(1)
+      numbers.take(1) shouldBe set.take(1)
+      numbers.takeRight(1) shouldBe set.takeRight(1)
+      numbers.takeWhile(_ > 0) shouldBe set
+      numbers.drop(3) shouldBe empty
+      numbers.dropRight(1) shouldBe set.dropRight(1)
+      numbers.dropWhile(_ > 0) shouldBe empty
+      numbers.slice(0, 2) shouldBe set.slice(0, 2)
+      NonEmptySet(1).tail shouldBe empty
+      NonEmptySet(1).init shouldBe empty
+    }
+  }
+
+  describe("folding and reducing") {
+    it("answers without an Option") {
+      numbers.fold(0)(_ + _) shouldBe 6
+      numbers.foldLeft(0)(_ + _) shouldBe 6
+      numbers.foldRight(0)(_ + _) shouldBe 6
+      numbers.reduce(_ + _) shouldBe 6
+      numbers.reduceLeft(_ + _) shouldBe 6
+      numbers.reduceRight(_ + _) shouldBe 6
+      numbers.max shouldBe 3
+      numbers.min shouldBe 1
+      numbers.maxBy(number => -number) shouldBe 1
+      numbers.minBy(number => -number) shouldBe 3
+      numbers.sum shouldBe 6
+      numbers.product shouldBe 6
+    }
+  }
+
+  describe("querying") {
+    it("answers as Set does") {
+      numbers.count(_ > 1) shouldBe 2
+      numbers.exists(_ == 2) shouldBe true
+      numbers.forall(_ > 0) shouldBe true
+      numbers.find(_ > 2) shouldBe Some(3)
+      numbers.collectFirst { case number if number > 2 => number * 10 } shouldBe Some(30)
+      val seen = mutable.Set.empty[Int]
+      numbers.foreach(number => seen += number)
+      seen.toSet shouldBe set
+      NonEmptySet(1).corresponds(List(2))(_ < _) shouldBe true
+    }
+  }
+
+  describe("rendering and copying") {
+    it("renders and copies as Set does") {
+      NonEmptySet(1).mkString shouldBe "1"
+      NonEmptySet(1).mkString(",") shouldBe "1"
+      NonEmptySet(1).mkString("[", ",", "]") shouldBe "[1]"
+      val builder = new mutable.StringBuilder
+      (NonEmptySet(1).addString(builder) eq builder) shouldBe true
+      builder.toString shouldBe "1"
+      NonEmptySet(1).addString(new mutable.StringBuilder, "-").toString shouldBe "1"
+      NonEmptySet(1).addString(new mutable.StringBuilder, "<", "-", ">").toString shouldBe "<1>"
+      val destination = Array.fill(4)(0)
+      numbers.copyToArray(destination) shouldBe 3
+      numbers.copyToArray(destination, 3) shouldBe 1
+      numbers.copyToArray(destination, 0, 1) shouldBe 1
+      destination.toSet.subsetOf(set) shouldBe true
+    }
+  }
+
+  describe("as a predicate on elements") {
+    it("composes as Set does") {
+      numbers.andThen(contained => if (contained) "in" else "out")(2) shouldBe "in"
+      numbers.compose((text: String) => text.length)("abc") shouldBe true
+    }
+  }
+}
