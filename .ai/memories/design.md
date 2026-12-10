@@ -81,7 +81,11 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
 
 ## Completeness test
 
-`ApiSurface` macro reads `Vector` / `Set` public non-deprecated methods + companion extension methods as `name/shape`
-(term clause sizes, type + using clauses dropped, receiver dropped). `ApiCompletenessSpec`: std minus offered minus
-excluded = empty; offered minus std = empty; exclusions all real + not offered. New std method → fails until forwarded
-or excluded w/ reason. Mutation-checked: removing a forwarder fails it.
+`ApiSurface` macro reads `Vector[Element]` / `Set[Element]` public non-deprecated methods + `Operations` extensions as
+`name(param types)(...)`: type constructor only (aliases dealiased → `ImpureFunction1` = `scala.Function1`), type params
++ `Element` marker = `_`, opaque = short name, using / implicit + receiver clauses dropped. One entry per overload
+(`lengthCompare(scala.Int)` ≠ `lengthCompare(scala.collection.Iterable)`). `ApiCompletenessSpec`: std − offered −
+excluded = empty; offered − std = listed extras exactly (`zip(NonEmptyVec)`, `zip(NonEmptySet)`, reasons); exclusions
+all real + not offered; companions declare no extension. Fixture: 2 unary overloads, 1 forwarded → only the other
+missing. Mutation-checked: removing `corresponds(Seq)` overload alone fails it (old name/arity check: passed).
+Macro traps: `Symbol.info` = `@experimental` → use `owner.memberType(symbol)`; `Symbol ==` needs local `CanEqual`.

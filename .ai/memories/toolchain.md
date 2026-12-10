@@ -15,3 +15,4 @@ Found setting up build, 2026-12-10.
   JVM, fine.
 - Scalatest `shouldBe` honors `strictEquality`: `Any` vs `String`, `SearchResult` (no `CanEqual`) don't compile →
   compare `toString` / fields.
+- `println` in a spec doesn't reach `sbt --client` output → use scalatest `info(...)` for one-off dumps.

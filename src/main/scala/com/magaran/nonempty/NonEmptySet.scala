@@ -32,8 +32,8 @@ object NonEmptySet {
     Set.newBuilder[A].addOne(element).addAll(elements).result()
 
   /** `set` as a non-empty set, or `None` when it is empty. The set itself is kept, whatever its implementation, so a
-    * sorted set or one with its own notion of equality answers membership as it did. `Set` is invariant, so this applies
-    * only at the set's own element type: widening it goes through the `IterableOnce` overload, which rebuilds.
+    * sorted set or one with its own notion of equality answers membership as it did. `Set` is invariant, so this
+    * applies only at the set's own element type: widening it goes through the `IterableOnce` overload, which rebuilds.
     */
   def parse[A](set: Set[A]): Option[NonEmptySet[A]] = if (set.isEmpty) None else Some(set)
 
@@ -158,9 +158,9 @@ object NonEmptySet {
       def union(that: scala.collection.Set[A]): NonEmptySet[A] = set.union(that)
       def | (that: scala.collection.Set[A]): NonEmptySet[A]    = set | that
 
-      /** The set with `suffix`'s elements added. Decided at compile time: at the set's own element type, the set's own
-        * concatenation, which adds to it rather than rebuilding it and keeps a sorted set sorted, as `Set#++` does; at a
-        * wider element type, a new set built from both.
+      /** The set with `suffix`'s elements added. Decided at compile time: at the set's own element type, the set's
+        * own concatenation, which adds to it rather than rebuilding it and keeps a sorted set sorted, as `Set#++` does;
+        * at a wider element type, a new set built from both.
         */
       inline def ++ [B >: A](suffix: IterableOnce[B]): NonEmptySet[B] = summonFrom {
         case sameType: (Set[A] =:= Set[B]) => sameType(set) ++ suffix
@@ -197,8 +197,8 @@ object NonEmptySet {
 
       def flatten[B](using toIterableOnce: A => IterableOnce[B]): Set[B] = set.flatten
 
-      /** Rows to columns, in iteration order. Zero-width rows give no column, so the outer Set may be empty; every column
-        * holds an element of each row, and there is a row, so each column is non-empty.
+      /** Rows to columns, in iteration order. Zero-width rows give no column, so the outer Set may be empty; every
+        * column holds an element of each row, and there is a row, so each column is non-empty.
         */
       def transpose[B](using asIterable: A => Iterable[B]): Set[NonEmptySet[B]] = set.transpose
 

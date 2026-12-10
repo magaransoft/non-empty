@@ -54,3 +54,5 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   `WithFilter` class per type, `flatMap` overloads mirroring the extension's.
 - P2 (`transpose` of plain rows): returned `Vector[Vector[B]]` / `Set[Set[B]]`; each column provably non-empty (one
   element per row, ≥ 1 row) → `Vector[NonEmptyVec[B]]` / `Set[NonEmptySet[B]]`.
+- P2 (completeness same-arity): entries were `name/clause sizes` → both `lengthCompare` overloads = one entry; a
+  dropped overload passed. Now normalized param types per clause + explicit extras list.

@@ -184,8 +184,8 @@ object NonEmptyVec {
 
       def flatten[B](using toIterableOnce: A => IterableOnce[B]): Vector[B] = vector.flatten
 
-      /** Rows to columns. Zero-width rows give no column, so the outer Vector may be empty; every column holds one element
-        * per row, and there is a row, so each column is non-empty.
+      /** Rows to columns. Zero-width rows give no column, so the outer Vector may be empty; every column holds one
+        * element per row, and there is a row, so each column is non-empty.
         */
       def transpose[B](using asIterable: A => Iterable[B]): Vector[NonEmptyVec[B]] = vector.transpose
 
@@ -245,9 +245,10 @@ object NonEmptyVec {
 
       // Selecting: may keep nothing, so a plain Vector
 
+      def withFilter(predicate: A => Boolean): WithFilter[A] = new WithFilter(vector, predicate)
+
       def filter(predicate: A => Boolean): Vector[A]                                    = vector.filter(predicate)
       def filterNot(predicate: A => Boolean): Vector[A]                                 = vector.filterNot(predicate)
-      def withFilter(predicate: A => Boolean): WithFilter[A]                            = new WithFilter(vector, predicate)
       def partition(predicate: A => Boolean): (Vector[A], Vector[A])                    = vector.partition(predicate)
       def partitionMap[A1, A2](function: A => Either[A1, A2]): (Vector[A1], Vector[A2]) = vector.partitionMap(function)
       def span(predicate: A => Boolean): (Vector[A], Vector[A])                         = vector.span(predicate)
