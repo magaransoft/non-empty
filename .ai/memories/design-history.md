@@ -1,0 +1,31 @@
+# Design History
+
+Story behind [design.md](design.md). Current rules live there.
+
+## 2026-12-10 — initial design (owner + Emil)
+
+Origin: apps kept own copies of `NonEmptyVec` / `NonEmptySet` (opaque `<: Vector[A]`, Sky JSON / schema + SEA
+`TypeMapper` givens inline). One app dropped its `NonEmptyVec` for `::[A]` only because Sky recognizes `::` (size
+annotations apply), not app's own type. Another fell back to `@MinSize(1) Vector[A]` in request DTOs: nested element
+types lacked schema given → compile err; no query-string binding.
+
+Rejected, in order:
+
+1. Opaque `<: Vector[A]` bound (drop-in for `Vector` / `Iterable` params). Vector members shadow extensions (Scala 3
+   tries extension only when member absent) → no own `head`, no type-keeping `map` → would need suffixed names +
+   lint exemption for partial members. → owner w/ Emil: unbounded opaque + full API as extensions.
+2. Type-keeping ops under suffixed names (`mapNonEmpty`, `distinctNonEmpty`) vs zero-cost view type → moot after (1).
+3. `Conversion[NonEmptyVec[A], Vector[A]]` in companion + consumers typing params `into[Vector[A]]` (`into` stable
+   since 3.9.0; type form `into[T]` + `import scala.Conversion.into`). Probe: Conversion + extensions both in implicit
+   scope → ambiguous on every extension whose result = Vector member's (`head`, `filter`, `toVector`). Workaround
+   found (extensions in nested given class, Conversion in sealed low-priority parent trait; trait doesn't see through
+   opaque → conversion body needs top-level unwrap helper, else applies itself). Dropped anyway → (5).
+4. Redundant methods narrowed instead of removed: `isEmpty: false`, `headOption: Some[A]`. Probe: `case None` on
+   `Some` → "Unreachable case" → err under `-Werror`; but `if (nev.isEmpty)` compiles silent, inferred `val` widens
+   literal → `Boolean`. → owner chose removal. Also rejected: `inline def ... = compiletime.error(msg)` stubs,
+   `@deprecated` forwards.
+5. Removal by omission leaked through Conversion: `nev.isEmpty` → Conversion → Vector's `isEmpty`, feature warning
+   only (err only under `-Werror`, msg unhelpful). → owner dropped Conversion + `into`; explicit `.toVector`.
+
+Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until needed. `toX` — "always plain std type +
+`toNonEmptyX` names" rejected for "best type unless own plain counterpart".
