@@ -73,3 +73,12 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   std form ("Implicit parameters should be provided with a `using` clause") → err under app `-Werror` → apps already
   spell `using`. Owner: README `using` example + specs. Rejected: `implicit` clauses mirroring std (`-source:future`
   rejects `implicit` params).
+
+## 2026-12-10 — PR #2 review, round 2 (Jhin)
+
+- P2 (map key set widening): `IterableOnce` overloads of `parse` / `unsafeFrom` = `Set.from`; Scala 3.9 std keeps map
+  key sets too (`MapOps#ImmutableKeySet`) → `parse[Any](IntMap(1 -> "one").keySet)` (+ `unsafeFrom[Any]`, `LongMap`)
+  → `contains("other")` = `ClassCastException` (key set asks map's `Int`-typed `contains`). Std's own
+  `keys.toSet[Any]` = same bug. Owner: private `setOf` keeps only equality-membership std sets (`HashSet`, `ListSet`,
+  `Set1`-`Set4`), else `Set.from(iterator)`. Rejected: always rebuild when widening (loses free `HashSet` widening, no
+  safety gain).

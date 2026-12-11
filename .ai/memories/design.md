@@ -37,9 +37,11 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
   conversions).
   - Vec: `Vector.from` → `Vector` input reused, no copy (covariant → widening safe).
   - Set: exact-type overloads `parse(Set[A])` / `unsafeFrom(Set[A])` keep instance as-is, sorted / custom-equality sets
-    included. `Set` invariant → only at set's own element type. `IterableOnce` overloads = `Set.from` → reuses only
-    std unordered sets (`HashSet`, `ListSet`, `Set1`-`Set4`), rebuilds rest w/ plain equality. Rebuild = right when
-    widening: `TreeSet[String]` kept as `Set[Any]` → `contains(42)` = `ClassCastException` in its ordering.
+    included. `Set` invariant → only at set's own element type. `IterableOnce` overloads = private `setOf` → keeps
+    only sets w/ plain-equality membership (`HashSet`, `ListSet`, `Set1`-`Set4`: sound at any wider type), rebuilds
+    rest from iterator. Rebuild = right when widening: `TreeSet[String]` kept as `Set[Any]` → `contains(42)` =
+    `ClassCastException` in its ordering. NEVER `Set.from` there: Scala 3.9 std also keeps map key sets → `IntMap` /
+    `LongMap` key set as `Set[Any]` → `contains("x")` = `ClassCastException`.
   - `NonEmptySet#toSet: Set[A]` = wrapped instance, NO type param (std `toSet[B]` = `Set.from` → rebuilds non-std
     sets). Widen: `toSet.toSet[B]`.
 - `CanEqual` given in companion, same type both sides (strict equality; not `Seq` subtype → no std one applies). No

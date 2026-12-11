@@ -2,6 +2,8 @@ package com.magaran.nonempty
 
 import scala.annotation.implicitNotFound
 import scala.annotation.targetName
+import scala.collection.immutable.HashSet
+import scala.collection.immutable.ListSet
 import scala.collection.mutable
 import scala.collection.Factory
 import scala.collection.IterableOps.SizeCompareOps
@@ -34,14 +36,16 @@ object NonEmptySet {
 
   /** `set` as a non-empty set, or `None` when it is empty. The set itself is kept, whatever its implementation, so a
     * sorted set or one with its own notion of equality answers membership as it did. `Set` is invariant, so this
-    * applies only at the set's own element type: widening it goes through the `IterableOnce` overload, which rebuilds.
+    * applies only at the set's own element type: widening it goes through the `IterableOnce` overload, which rebuilds
+    * it unless it tests membership with plain equality.
     */
   def parse[A](set: Set[A]): Option[NonEmptySet[A]] = if (set.isEmpty) None else Some(set)
 
-  /** `elements` as a non-empty set, or `None` when there are none. Built with `Set.from`, which reuses the standard
-    * library's own unordered sets and rebuilds any other collection, sorted sets included, with ordinary equality.
+  /** `elements` as a non-empty set, or `None` when there are none. A standard hash set, list set or set of one to four
+    * elements is kept as it is; any other collection, sorted sets and map key sets included, is rebuilt with ordinary
+    * equality.
     */
-  def parse[A](elements: IterableOnce[A]): Option[NonEmptySet[A]] = parse(Set.from(elements))
+  def parse[A](elements: IterableOnce[A]): Option[NonEmptySet[A]] = parse(setOf(elements))
 
   /** `set` as a non-empty set, for a caller that has already established it holds an element. The set itself is kept,
     * as by the `Set` overload of `parse`.
@@ -59,7 +63,20 @@ object NonEmptySet {
     * @throws IllegalArgumentException
     *   when there are no elements
     */
-  def unsafeFrom[A](elements: IterableOnce[A]): NonEmptySet[A] = unsafeFrom(Set.from(elements))
+  def unsafeFrom[A](elements: IterableOnce[A]): NonEmptySet[A] = unsafeFrom(setOf(elements))
+
+  /** `elements` as a set that answers membership soundly at `A`, which may be wider than the type they were collected
+    * at. A set that tests membership with plain equality is sound at any wider type, so it is kept: the standard hash
+    * set, list set and sets of one to four elements. Anything else is rebuilt from its iterator. Not `Set.from`: it
+    * also keeps a map's key set, which tests membership with the map's own lookup, and an `IntMap`'s throws
+    * `ClassCastException` on a key that is not an `Int`.
+    */
+  private def setOf[A](elements: IterableOnce[A]): Set[A] = elements match {
+    // The element type cannot be tested at runtime, and need not be: equality answers at any type.
+    case kept: (HashSet[?] | ListSet[?] | Set.Set1[?] | Set.Set2[?] | Set.Set3[?] | Set.Set4[?]) =>
+      kept.asInstanceOf[Set[A]]
+    case _ => Set.from(elements.iterator)
+  }
 
   /** `set` as a non-empty set, unchecked: for this library's own code, where non-emptiness is already proven. */
   private[nonempty] def assumeNonEmpty[A](set: Set[A]): NonEmptySet[A] = set

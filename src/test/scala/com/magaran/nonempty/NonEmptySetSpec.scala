@@ -3,7 +3,10 @@ package com.magaran.nonempty
 import java.util.concurrent.atomic.AtomicInteger
 
 import scala.collection.immutable.HashSet
+import scala.collection.immutable.IntMap
 import scala.collection.immutable.ListMap
+import scala.collection.immutable.ListSet
+import scala.collection.immutable.LongMap
 import scala.collection.immutable.TreeSet
 import scala.collection.mutable
 
@@ -61,6 +64,35 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       widened.exists(_.contains(42)) shouldBe false
       widened.exists(_.contains("A")) shouldBe true
       NonEmptySet.unsafeFrom[Any](caseInsensitive).contains(42) shouldBe false
+    }
+
+    it("rebuilds a map's key set whose element type widens, so membership answers rather than throws") {
+      val intKeys: Set[Int]                 = IntMap(1 -> "one").keySet
+      val longKeys: Set[Long]               = LongMap(1L -> "one").keySet
+      val widened: Option[NonEmptySet[Any]] = NonEmptySet.parse[Any](intKeys)
+      widened.exists(_.contains("other")) shouldBe false
+      widened.exists(_.contains(1)) shouldBe true
+      widened.exists(_.incl("other").contains("other")) shouldBe true
+      NonEmptySet.unsafeFrom[Any](intKeys).contains("other") shouldBe false
+      NonEmptySet.parse[Any](longKeys).exists(_.contains("other")) shouldBe false
+      NonEmptySet.unsafeFrom[Any](longKeys).contains("other") shouldBe false
+    }
+
+    it("keeps a map's key set at its own element type") {
+      val keys: Set[Int] = IntMap(1 -> "one").keySet
+      NonEmptySet.parse(keys).exists(_.toSet eq keys) shouldBe true
+      (NonEmptySet.unsafeFrom(keys).toSet eq keys) shouldBe true
+    }
+
+    it("keeps a standard set whose element type widens, since it tests membership with plain equality") {
+      val hashSet: Set[Int] = HashSet(1, 2, 3, 4, 5)
+      val listSet: Set[Int] = ListSet(1, 2)
+      val small: Set[Int]   = Set(1, 2, 3)
+      NonEmptySet.parse[Any](hashSet).exists(_.toSet eq hashSet) shouldBe true
+      (NonEmptySet.unsafeFrom[Any](hashSet).toSet eq hashSet) shouldBe true
+      (NonEmptySet.unsafeFrom[Any](listSet).toSet eq listSet) shouldBe true
+      (NonEmptySet.unsafeFrom[Any](small).toSet eq small) shouldBe true
+      NonEmptySet.unsafeFrom[Any](hashSet).contains("other") shouldBe false
     }
 
     it("checks membership in the set it builds when applied right away, not in the element it was built from") {
