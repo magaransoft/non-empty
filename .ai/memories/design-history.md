@@ -43,7 +43,13 @@ the reopen fact → don't propose; cite entry. Dated rounds below = full story.
    3, owner). Reopen only if: Java consumers appear.
 9. **`flatten` / `transpose`** → extensions in companion, nested receiver beside general one. Rejected: members
    (overloads differing only in context param = "Ambiguous overload"; probed `using` + `implicit`). Trap avoided: no
-   extension named `apply` in companion (curried `NonEmptyVec(inner)(1)`; round 1).
+   extension named `apply` in companion (curried `NonEmptyVec(inner)(1)`; round 1). Known limit (round 4): nested
+   rows take NO explicit row conversion (`flatten[Int](using f)` → "Missing arguments for method apply"): nested
+   extension wins on receiver; explicit `using` arg never switches overloads (probed: context clause on nested →
+   type mismatch, not fallback); match type on `<:<` vs function stuck (`<:<` is a function). Documented: std
+   `flatten(using f)` = `flatMap(f)` (works, plain result), `toVector.transpose(using f)`. Rejected: drop nested
+   non-empty `flatten` / `transpose` (loses non-empty `rows.flatten`). Reopen only if: Scala resolves overloads on
+   explicit context args.
 10. **`NonEmptySet#toSet`** → plain `set.toSet[B]` (std returns same instance). Rejected: two overloads (`toSet` +
     `toSet[B]`: selection on overloaded nullary result fails); `inline` `summonFrom` (needed only while sorted sets
     were kept; gone round 3); explicit `asInstanceOf` (std route vets it; one cast kept in lib, `setOf`).
@@ -259,3 +265,7 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   → `[B >: Char](A => String | Array[? <: B] | IterableOnce[B])`; bound-free array union kept (more specific →
   array-only lambda keeps `Int`). Probed under app options. Helper `collectionOrString` delegates non-string to
   `collectionOf`, no `@unchecked` needed.
+- P2 (explicit row conversion on nested rows): `Vector(row).flatten[Int](using select)` works; ours fails ("Missing
+  arguments for method apply": nested extension chosen by receiver, `(using select)` applied to its `NonEmptyVec`
+  result). Probed fixes all fail (see register 9). Owner: option 1 = won't fix routing, document `flatMap(f)` /
+  `toVector.transpose(using f)` (README, extension comments), pin error + control in `TypeBoundariesSpec` (both types).

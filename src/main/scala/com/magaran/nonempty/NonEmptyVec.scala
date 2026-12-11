@@ -399,7 +399,9 @@ object NonEmptyVec {
 
   // A vector of non-empty collections keeps both levels non-empty. The inner collections may be vectors, sets or both,
   // of different element types: a set of a narrower type is a `NonEmptyIterableOnce` of the wider one, as
-  // `Vector#flatten` reads any inner collection as an `IterableOnce[B]`.
+  // `Vector#flatten` reads any inner collection as an `IterableOnce[B]`. No row conversion: this extension is chosen by
+  // the receiver, before an explicit `using` argument is read, and a conversion may empty a row. The standard
+  // `flatten(using f)` is `flatMap(f)`, which takes one.
   extension [B](nested: NonEmptyVec[NonEmptyIterableOnce[B]]) {
 
     /** Every inner collection's elements, in order: never empty, since each inner collection has one. Takes the

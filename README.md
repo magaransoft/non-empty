@@ -52,6 +52,9 @@ precise result type the non-emptiness allows:
   `toSet` widens too, as on a `Set`: `val anything: Set[Any] = roles.toSet`. Converting to another collection gives
   its non-empty type where there is one: `NonEmptyVec#toSet` is a `NonEmptySet`, `NonEmptySet#toVector` a
   `NonEmptyVec`, and `toList` a `::`.
+- `flatten` and `transpose` of a collection of non-empty collections give non-empty results, rows of either kind or
+  both. They take no row conversion: the standard `flatten(using f)` is `flatMap(f)`, which works here too with the
+  plain result a conversion that may empty a row needs, and `transpose(using f)` is `toVector.transpose(using f)`.
 
 `flatMap` takes its result type from the function's: its overloads give the non-empty type for a function to a
 non-empty collection, of either kind, and the plain one otherwise. So a `for` comprehension over non-empty generators

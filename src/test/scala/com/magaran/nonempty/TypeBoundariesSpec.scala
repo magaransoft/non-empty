@@ -101,6 +101,24 @@ class TypeBoundariesSpec extends AnyFunSpec with Matchers {
       )
     }
 
+    it("takes no row conversion on nested non-empty rows: the non-empty flatten and transpose are chosen first") {
+      messages(
+        typeCheckErrors("NonEmptyVec(NonEmptyVec(1, 2)).flatten[Int](using (row: NonEmptyVec[Int]) => row.toVector)")
+      ) should include("Missing arguments for method apply in class NonEmptyVec")
+      messages(
+        typeCheckErrors("NonEmptyVec(NonEmptyVec(1, 2)).transpose[Int](using (row: NonEmptyVec[Int]) => row.toVector)")
+      ) should include("Missing arguments for method apply in class NonEmptyVec")
+    }
+
+    it("takes a row conversion through flatMap, which the standard flatten(using f) is, and toVector (control)") {
+      val rows: NonEmptyVec[NonEmptyVec[Int]]           = NonEmptyVec(NonEmptyVec(1, 2))
+      val select: NonEmptyVec[Int] => IterableOnce[Int] = _.iterator.filter(_ > 1)
+      val selected: Vector[Int]                         = rows.flatMap(select)
+      selected shouldBe Vector(rows.head).flatten(using select)
+      val reversed: NonEmptyVec[Int] => Iterable[Int] = _.toVector.reverse
+      rows.toVector.transpose(using reversed) shouldBe Vector(Vector(2), Vector(1))
+    }
+
     it("flat-maps to any collection, with the element type alone or the expected type, as Vector does (control)") {
       typeCheckErrors("NonEmptyVec(1).flatMap(number => List(number))") shouldBe empty
       typeCheckErrors("NonEmptyVec(1).flatMap(number => NonEmptySet(number))") shouldBe empty
@@ -164,6 +182,24 @@ class TypeBoundariesSpec extends AnyFunSpec with Matchers {
       messages(typeCheckErrors("NonEmptySet(1).flatMap(number => number + 1)")) should include(
         "None of the overloaded alternatives of method flatMap in class NonEmptySet"
       )
+    }
+
+    it("takes no row conversion on nested non-empty rows: the non-empty flatten and transpose are chosen first") {
+      messages(
+        typeCheckErrors("NonEmptySet(NonEmptySet(1, 2)).flatten[Int](using (row: NonEmptySet[Int]) => row.toSet)")
+      ) should include("Missing arguments for method apply in class NonEmptySet")
+      messages(
+        typeCheckErrors("NonEmptySet(NonEmptySet(1, 2)).transpose[Int](using (row: NonEmptySet[Int]) => row.toSet)")
+      ) should include("Missing arguments for method apply in class NonEmptySet")
+    }
+
+    it("takes a row conversion through flatMap, which the standard flatten(using f) is, and toSet (control)") {
+      val rows: NonEmptySet[NonEmptySet[Int]]           = NonEmptySet(NonEmptySet(1, 2))
+      val select: NonEmptySet[Int] => IterableOnce[Int] = _.iterator.filter(_ > 1)
+      val selected: Set[Int]                            = rows.flatMap(select)
+      selected shouldBe Set(rows.head).flatten(using select)
+      val asSet: NonEmptySet[Int] => Iterable[Int] = _.toSet
+      rows.toSet.transpose(using asSet) shouldBe Set(Set(1), Set(2))
     }
 
     it("flat-maps to any collection, with the element type alone or the expected type, as Set does (control)") {

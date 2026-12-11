@@ -349,7 +349,9 @@ object NonEmptySet {
   // A set of non-empty collections keeps both levels non-empty. The inner collections may be sets, vectors or both, of
   // different element types. The outer wildcard is for the set's own invariance: a set of a `NonEmptySet[Pen]` and a
   // `NonEmptySet[Sheet]` holds rows of a bounded wildcard type, each a `NonEmptyIterableOnce` of their supertype, as
-  // `Set#flatten` reads any row as an `IterableOnce[B]`.
+  // `Set#flatten` reads any row as an `IterableOnce[B]`. No row conversion: this extension is chosen by the receiver,
+  // before an explicit `using` argument is read, and a conversion may empty a row. The standard `flatten(using f)` is
+  // `flatMap(f)`, which takes one.
   extension [B](nested: NonEmptySet[? <: NonEmptyIterableOnce[B]]) {
 
     /** Every inner collection's elements, united: never empty, since each inner collection has one. Takes the element
