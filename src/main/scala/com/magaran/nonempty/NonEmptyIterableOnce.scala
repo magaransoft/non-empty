@@ -60,3 +60,16 @@ abstract class NonEmptyIterableOnce[+A] private[nonempty] () extends IterableOnc
   inline def :\ [B](z: B)(op: (A, B) => B): Nothing =
     error(""":\ is deprecated in the standard library: use foldRight""")
 }
+
+object NonEmptyIterableOnce {
+
+  /** `elements` as a standard method recognizes it: the wrapped vector or set when it is one of this library's types,
+    * as it is otherwise. The standard library shares structure only with its own types: `HashSet#concat` reuses
+    * another `HashSet`'s hash trie, `Vector`'s concatenation another `Vector`'s nodes. Given the wrapper itself, they
+    * rehash or copy every element.
+    */
+  private[nonempty] def unwrapped[A](elements: IterableOnce[A]): IterableOnce[A] = elements match {
+    case nonEmpty: NonEmptyIterableOnce[A] => nonEmpty.elements
+    case other                             => other
+  }
+}

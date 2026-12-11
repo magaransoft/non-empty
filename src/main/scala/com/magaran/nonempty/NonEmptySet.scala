@@ -12,6 +12,8 @@ import scala.collection.View
 import scala.compiletime.error
 import scala.reflect.ClassTag
 
+import com.magaran.nonempty.NonEmptyIterableOnce.unwrapped
+
 /** An immutable `Set` that holds at least one element.
   *
   * It behaves as a set built by `Set(...)`, because it always wraps one: a set of one to four elements, or a
@@ -109,25 +111,25 @@ final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends N
   /** The set with `that`'s elements added, by the set's own concatenation: it adds to the set rather than rebuilding
     * it, as `Set#++` does.
     */
-  def ++ (that: IterableOnce[A]): NonEmptySet[A] = new NonEmptySet(set ++ that)
+  def ++ (that: IterableOnce[A]): NonEmptySet[A] = new NonEmptySet(set ++ unwrapped(that))
 
   /** The set with `suffix`'s elements added, at a wider element type: a new set built from both, as `Set#++` gives. */
   @targetName("concatWidened")
-  def ++ [B >: A](suffix: IterableOnce[B]): NonEmptySet[B] = new NonEmptySet(set ++ suffix)
+  def ++ [B >: A](suffix: IterableOnce[B]): NonEmptySet[B] = new NonEmptySet(set ++ unwrapped(suffix))
 
   /** As `++`. */
-  infix def concat(that: IterableOnce[A]): NonEmptySet[A] = new NonEmptySet(set.concat(that))
+  infix def concat(that: IterableOnce[A]): NonEmptySet[A] = new NonEmptySet(set.concat(unwrapped(that)))
 
   /** As `++`, at a wider element type. */
   @targetName("concatWidenedNamed")
-  infix def concat[B >: A](suffix: IterableOnce[B]): NonEmptySet[B] = new NonEmptySet(set.concat(suffix))
+  infix def concat[B >: A](suffix: IterableOnce[B]): NonEmptySet[B] = new NonEmptySet(set.concat(unwrapped(suffix)))
 
   // Removing: may remove every element, so a plain Set
 
   def - (elem: A): Set[A]                                    = set - elem
   infix def excl(elem: A): Set[A]                            = set.excl(elem)
-  def -- (that: IterableOnce[A]): Set[A]                     = set -- that
-  infix def removedAll(that: IterableOnce[A]): Set[A]        = set.removedAll(that)
+  def -- (that: IterableOnce[A]): Set[A]                     = set -- unwrapped(that)
+  infix def removedAll(that: IterableOnce[A]): Set[A]        = set.removedAll(unwrapped(that))
   infix def diff(that: scala.collection.Set[A]): Set[A]      = set.diff(that)
   def &~ (that: scala.collection.Set[A]): Set[A]             = set &~ that
   infix def intersect(that: scala.collection.Set[A]): Set[A] = set.intersect(that)
@@ -169,7 +171,7 @@ final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends N
   infix def zip[B](that: NonEmptyIterableOnce[B]): NonEmptySet[(A, B)] = new NonEmptySet(set.zip(that.elements))
 
   /** Pairs up to the shorter side, which may be empty. */
-  infix def zip[B](that: IterableOnce[B]): Set[(A, B)] = set.zip(that)
+  infix def zip[B](that: IterableOnce[B]): Set[(A, B)] = set.zip(unwrapped(that))
 
   infix def zipAll[A1 >: A, B](that: Iterable[B], thisElem: A1, thatElem: B): NonEmptySet[(A1, B)] =
     new NonEmptySet(set.zipAll(that, thisElem, thatElem))
@@ -265,7 +267,7 @@ final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends N
   infix def foreach[U](f: A => U): Unit                           = set.foreach(f)
 
   infix def corresponds[B](that: IterableOnce[B])(p: (A, B) => Boolean): Boolean =
-    set.corresponds(that)(p)
+    set.corresponds(unwrapped(that))(p)
 
   // Rendering and copying
 

@@ -111,6 +111,11 @@ Vector(0) ++ numbers                // Vector[Int]
 numbers ++ NonEmptyVec(4, 5)        // NonEmptyVec[Int]
 ```
 
+The standard library shares structure only with its own types. This library's methods hand over the wrapped vector or
+set when given one of these types, so `numbers ++ others` shares `others`' nodes, as `Vector ++ Vector` does. A
+standard method doesn't know these types: `Vector(0) ++ numbers` copies every element, and
+`Vector(0) ++ numbers.toVector` shares them.
+
 They are not subtypes of `Vector`, `Set`, `Seq` or `Iterable`, and there is no implicit conversion to them: pass
 `numbers.toVector` to a method that takes a `Vector`, which hands over the wrapped vector itself, no copy. Those
 traits would bring back the methods these types leave out, and their final operators, such as `:+` and `++`, would

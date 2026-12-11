@@ -116,6 +116,11 @@ BEFORE proposing a change here.
   clause overrides std `implicit` one fine). `NonEmptyIterableOnce` overloads (`flatMap`, `zip`) beside `IterableOnce`
   ones: non-empty arg matches both → `NonEmptyIterableOnce` more specific → wins. Nested `flatten` / `transpose`
   beside general (evidence `A => IterableOnce[B]` now found for our rows) → nested receiver more specific → wins.
+- EVERY forwarder taking an `IterableOnce` arg passes `NonEmptyIterableOnce.unwrapped(arg)` (ours → wrapped std
+  instance): std shares structure only w/ own types (`HashSet#concat` `case hs: HashSet`, `Vector` concat
+  `isInstanceOf[Vector]`); wrapper → rehash / copy every element (round 4: 4,096-elem set `++` = 4,096 `hashCode`
+  calls; `NonEmptyVec(-1) ++ large` = 610 KB vs 456 B). New `IterableOnce`-arg forwarder → unwrap too. Std receiver
+  (`Vector(0) ++ nev`) can't be helped → README: `.toVector` / `.toSet` there.
 - `flatMap` overloads: `A => IterableOnce[B]` → plain; `A => NonEmptyIterableOnce[B]` → non-empty (either kind;
   covariance widens by expected type: `val all: NonEmptySet[Animal] = nes.flatMap(_ => dogs)`); `A => Array[? <: B] |
   IterableOnce[B]` + `[B >: Char](A => String | Array[? <: B] | IterableOnce[B])` → plain. Wildcard on invariant

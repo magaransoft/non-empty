@@ -241,6 +241,22 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       unitedOperator.toSet shouldBe (set | Set(9))
     }
 
+    it("adds a non-empty set's elements without rehashing them, as Set does with a HashSet's") {
+      val plain   = HashSet.from((1 to 4096).map(NonEmptySetSpec.CountedElement(_)))
+      val left    = NonEmptySet.unsafeFrom(plain)
+      val right   = NonEmptySet.unsafeFrom(plain.excl(NonEmptySetSpec.CountedElement(1)))
+      val removed = NonEmptySetSpec.CountedElement(4096)
+      NonEmptySetSpec.hashCodeCalls.set(0)
+      val joined: NonEmptySet[NonEmptySetSpec.CountedElement]       = left ++ right
+      val concatenated: NonEmptySet[NonEmptySetSpec.CountedElement] = left.concat(right)
+      NonEmptySetSpec.hashCodeCalls.get shouldBe 0
+      joined.size shouldBe 4096
+      concatenated.size shouldBe 4096
+      val remaining: Set[NonEmptySetSpec.CountedElement] = left -- right
+      remaining.size shouldBe 1
+      remaining.contains(removed) shouldBe false
+    }
+
     it("adds same-type elements through the set's own concatenation, without rebuilding it") {
       val plain    = HashSet.from((1 to 1024).map(NonEmptySetSpec.CountedElement(_)))
       val elements = NonEmptySet.unsafeFrom(plain)

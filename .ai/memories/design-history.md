@@ -269,3 +269,9 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   arguments for method apply": nested extension chosen by receiver, `(using select)` applied to its `NonEmptyVec`
   result). Probed fixes all fail (see register 9). Owner: option 1 = won't fix routing, document `flatMap(f)` /
   `toVector.transpose(using f)` (README, extension comments), pin error + control in `TypeBoundariesSpec` (both types).
+- P2 (structural sharing lost): w/ `IterableOnce` parent, forwarders passed wrapper itself → `HashSet#concat` /
+  `Vector` concat (shares only w/ `HashSet` / `Vector`) rehash / copy: 4,096-elem set `left ++ left` = 4,096
+  `hashCode` calls (std 0); `NonEmptyVec(-1) ++ large` (131,072) = 610,136 B vs 456 B. Owner: `unwrapped` helper in
+  every `IterableOnce`-arg forwarder (19 sites); std-receiver direction documented (`.toVector`). Tests: hash count 0
+  (set `++` / `concat`), allocation < 64 KB via `com.sun.management.ThreadMXBean` (cancels if unsupported). Both
+  verified failing w/ unwrapping disabled (8,190 calls; 610,136 B).

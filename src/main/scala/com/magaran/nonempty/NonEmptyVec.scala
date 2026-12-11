@@ -14,6 +14,8 @@ import scala.collection.Stepper
 import scala.collection.StepperShape
 import scala.reflect.ClassTag
 
+import com.magaran.nonempty.NonEmptyIterableOnce.unwrapped
+
 /** A `Vector` that holds at least one element.
   *
   * A final class around a `Vector`, extending no collection trait: it is not a `Vector`, a `Seq` or an `Iterable`, so
@@ -109,21 +111,25 @@ final class NonEmptyVec[+A] private (private[nonempty] val vector: Vector[A]) ex
   /** `element` followed by the vector: right-associative, `element +: vector`. */
   def +: [B >: A](elem: B): NonEmptyVec[B] = new NonEmptyVec(elem +: vector)
 
-  infix def appendedAll[B >: A](suffix: IterableOnce[B]): NonEmptyVec[B]  = new NonEmptyVec(vector.appendedAll(suffix))
-  def :++ [B >: A](suffix: IterableOnce[B]): NonEmptyVec[B]               = new NonEmptyVec(vector :++ suffix)
-  def ++ [B >: A](suffix: IterableOnce[B]): NonEmptyVec[B]                = new NonEmptyVec(vector ++ suffix)
-  infix def concat[B >: A](suffix: IterableOnce[B]): NonEmptyVec[B]       = new NonEmptyVec(vector.concat(suffix))
-  infix def prependedAll[B >: A](prefix: IterableOnce[B]): NonEmptyVec[B] = new NonEmptyVec(vector.prependedAll(prefix))
+  infix def appendedAll[B >: A](suffix: IterableOnce[B]): NonEmptyVec[B] = new NonEmptyVec(
+    vector.appendedAll(unwrapped(suffix))
+  )
+  def :++ [B >: A](suffix: IterableOnce[B]): NonEmptyVec[B]         = new NonEmptyVec(vector :++ unwrapped(suffix))
+  def ++ [B >: A](suffix: IterableOnce[B]): NonEmptyVec[B]          = new NonEmptyVec(vector ++ unwrapped(suffix))
+  infix def concat[B >: A](suffix: IterableOnce[B]): NonEmptyVec[B] = new NonEmptyVec(vector.concat(unwrapped(suffix)))
+  infix def prependedAll[B >: A](prefix: IterableOnce[B]): NonEmptyVec[B] = new NonEmptyVec(
+    vector.prependedAll(unwrapped(prefix))
+  )
 
   /** `prefix`'s elements followed by the vector's: right-associative, `prefix ++: vector`. */
-  def ++: [B >: A](prefix: IterableOnce[B]): NonEmptyVec[B] = new NonEmptyVec(prefix ++: vector)
+  def ++: [B >: A](prefix: IterableOnce[B]): NonEmptyVec[B] = new NonEmptyVec(unwrapped(prefix) ++: vector)
 
   infix def padTo[B >: A](len: Int, elem: B): NonEmptyVec[B]     = new NonEmptyVec(vector.padTo(len, elem))
   infix def updated[B >: A](index: Int, elem: B): NonEmptyVec[B] = new NonEmptyVec(vector.updated(index, elem))
 
   /** Can replace every element with nothing, so the result may be empty. */
   infix def patch[B >: A](from: Int, other: IterableOnce[B], replaced: Int): Vector[B] =
-    vector.patch(from, other, replaced)
+    vector.patch(from, unwrapped(other), replaced)
 
   // Transforming: one result per element, or a reordering, keeps the vector non-empty
 
@@ -171,7 +177,7 @@ final class NonEmptyVec[+A] private (private[nonempty] val vector: Vector[A]) ex
   infix def zip[B](that: NonEmptyIterableOnce[B]): NonEmptyVec[(A, B)] = new NonEmptyVec(vector.zip(that.elements))
 
   /** Pairs up to the shorter side, which may be empty. */
-  infix def zip[B](that: IterableOnce[B]): Vector[(A, B)] = vector.zip(that)
+  infix def zip[B](that: IterableOnce[B]): Vector[(A, B)] = vector.zip(unwrapped(that))
 
   infix def zipAll[A1 >: A, B](that: Iterable[B], thisElem: A1, thatElem: B): NonEmptyVec[(A1, B)] =
     new NonEmptyVec(vector.zipAll(that, thisElem, thatElem))
@@ -274,15 +280,16 @@ final class NonEmptyVec[+A] private (private[nonempty] val vector: Vector[A]) ex
 
   infix def collectFirst[B](pf: PartialFunction[A, B]): Option[B] = vector.collectFirst(pf)
 
-  infix def foreach[U](f: A => U): Unit                                         = vector.foreach(f)
-  infix def contains[A1 >: A](elem: A1): Boolean                                = vector.contains(elem)
-  infix def containsSlice[B >: A](that: scala.collection.Seq[B]): Boolean       = vector.containsSlice(that)
-  infix def sameElements[B >: A](o: IterableOnce[B]): Boolean                   = vector.sameElements(o)
-  infix def startsWith[B >: A](that: IterableOnce[B], offset: Int = 0): Boolean = vector.startsWith(that, offset)
-  infix def endsWith[B >: A](that: Iterable[B]): Boolean                        = vector.endsWith(that)
+  infix def foreach[U](f: A => U): Unit                                   = vector.foreach(f)
+  infix def contains[A1 >: A](elem: A1): Boolean                          = vector.contains(elem)
+  infix def containsSlice[B >: A](that: scala.collection.Seq[B]): Boolean = vector.containsSlice(that)
+  infix def sameElements[B >: A](o: IterableOnce[B]): Boolean             = vector.sameElements(unwrapped(o))
+  infix def startsWith[B >: A](that: IterableOnce[B], offset: Int = 0): Boolean =
+    vector.startsWith(unwrapped(that), offset)
+  infix def endsWith[B >: A](that: Iterable[B]): Boolean = vector.endsWith(that)
 
   infix def corresponds[B](that: IterableOnce[B])(p: (A, B) => Boolean): Boolean =
-    vector.corresponds(that)(p)
+    vector.corresponds(unwrapped(that))(p)
 
   infix def corresponds[B](that: scala.collection.Seq[B])(p: (A, B) => Boolean): Boolean =
     vector.corresponds(that)(p)

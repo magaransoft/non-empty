@@ -411,6 +411,28 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
       itemsTyped.map(_.toVector).toVector shouldBe Vector(Vector[Item](Pen("blue"), Sheet(4)))
     }
 
+    it("shares structure with a non-empty vector it is joined with, as Vector does with a Vector") {
+      val threads = java.lang.management.ManagementFactory.getThreadMXBean match {
+        case counting: com.sun.management.ThreadMXBean
+            if counting.isThreadAllocatedMemorySupported && counting.isThreadAllocatedMemoryEnabled =>
+          counting
+        case _ => cancel("this JVM does not count the bytes each thread allocates")
+      }
+      def allocatedBy(work: => Unit): Long = {
+        val before = threads.getCurrentThreadAllocatedBytes
+        work
+        threads.getCurrentThreadAllocatedBytes - before
+      }
+      val large = NonEmptyVec.unsafeFrom(Vector.range(0, 131072))
+      val small = NonEmptyVec(-1)
+      (1 to 20).foreach(_ => (small ++ large, large ++: small))
+      // A copy of the large vector takes about 600 KB; sharing its nodes, under 1 KB.
+      allocatedBy { val _ = small ++ large } should be < 65536L
+      allocatedBy { val _ = large ++: small } should be < 65536L
+      (small ++ large).toVector shouldBe -1 +: Vector.range(0, 131072)
+      (large ++: small).toVector shouldBe Vector.range(0, 131072) :+ -1
+    }
+
     it("takes named arguments in Vector's spelling, reaching its own members, not a deprecated extension") {
       val mapped                        = numbers.map(f = _ + 1)
       val mappedTyped: NonEmptyVec[Int] = mapped
