@@ -82,3 +82,8 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   `keys.toSet[Any]` = same bug. Owner: private `setOf` keeps only equality-membership std sets (`HashSet`, `ListSet`,
   `Set1`-`Set4`), else `Set.from(iterator)`. Rejected: always rebuild when widening (loses free `HashSet` widening, no
   safety gain).
+- P2 (`toSet` widening): round 1 dropped `toSet`'s type param → `ids.toSet[Any]` + `val all: Set[Any] = ids.toSet`
+  stopped compiling (std `Set[Int]`: both fine). Round-1 rejection of `inline` `summonFrom` reversed: same machinery
+  already in `++` / `concat`, and documented workaround `toSet.toSet[B]` = std's map key set bug. Owner: `inline
+  toSet[B >: A]`, exact → instance, wider → `setOf`. Rejected: docs-only (only safe widening left =
+  `NonEmptySet.unsafeFrom[Any](ids.toSet).toSet` detour).

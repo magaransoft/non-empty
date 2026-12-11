@@ -176,11 +176,15 @@ object NonEmptySet {
 
       // Leaving the type
 
-      /** The elements as a plain `Set`: the very instance wrapped, so a sorted set or one with its own equality stays
-        * one. No type parameter, unlike `Set#toSet`, which rebuilds whatever is not a standard unordered set: widen
-        * with `toSet.toSet[B]`.
+      /** The elements as a plain `Set`. Decided at compile time: at the set's own element type, the very instance
+        * wrapped, so a sorted set or one with its own equality stays one; at a wider element type, a set built as by
+        * the `IterableOnce` overload of `NonEmptySet.parse`, which keeps it only when it tests membership with plain
+        * equality, and so answers soundly for any element of the wider type.
         */
-      def toSet: Set[A] = set
+      inline def toSet[B >: A]: Set[B] = summonFrom {
+        case sameType: (Set[A] =:= Set[B]) => sameType(set)
+        case _                             => setOf[B](set)
+      }
 
       /** The elements as a non-empty vector, in iteration order. */
       def toVector: NonEmptyVec[A] = NonEmptyVec.assumeNonEmpty(set.toVector)

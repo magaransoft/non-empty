@@ -113,6 +113,42 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       val plain: Set[Int] = numbers.toSet
       plain shouldBe set
       (NonEmptySet.unsafeFrom(set).toSet eq set) shouldBe true
+      val inferred          = numbers.toSet
+      val ownType: Set[Int] = inferred
+      (ownType eq numbers.toSet) shouldBe true
+    }
+
+    it("keeps the instance at the set's own element type, sorted or with its own equality, in generic code too") {
+      def atOwnType[T](values: NonEmptySet[T]): Set[T] = values.toSet
+      val caseInsensitive                              = TreeSet("A")(using Ordering.by[String, String](_.toLowerCase))
+      val sorted                                       = NonEmptySet.unsafeFrom(caseInsensitive)
+      (sorted.toSet eq caseInsensitive) shouldBe true
+      sorted.toSet.contains("a") shouldBe true
+      (atOwnType(sorted) eq caseInsensitive) shouldBe true
+    }
+
+    it("widens to a plain Set of a wider element type, as Set#toSet does") {
+      val explicit: Set[Any] = numbers.toSet[Any]
+      val expected: Set[Any] = numbers.toSet
+      // Strict equality has no CanEqual for Any, so compare membership.
+      explicit.size shouldBe 3
+      explicit.contains(2) shouldBe true
+      expected.size shouldBe 3
+      expected.contains(2) shouldBe true
+      expected.contains("other") shouldBe false
+    }
+
+    it("rebuilds a set whose element type widens, unless it tests membership with plain equality") {
+      def widened[T, U >: T](values: NonEmptySet[T]): Set[U] = values.toSet
+      val caseInsensitive                                    = TreeSet("A")(using Ordering.by[String, String](_.toLowerCase))
+      val sortedAsAny: Set[Any]                              = NonEmptySet.unsafeFrom(caseInsensitive).toSet
+      sortedAsAny.contains(42) shouldBe false
+      sortedAsAny.contains("A") shouldBe true
+      val keys: Set[Int] = IntMap(1 -> "one").keySet
+      NonEmptySet.unsafeFrom(keys).toSet[Any].contains("other") shouldBe false
+      widened[Int, Any](NonEmptySet.unsafeFrom(keys)).contains("other") shouldBe false
+      val hashSet: Set[Int] = HashSet(1, 2, 3, 4, 5)
+      (NonEmptySet.unsafeFrom(hashSet).toSet[Any] eq hashSet) shouldBe true
     }
 
     it("lists the elements in the set's own iteration order") {

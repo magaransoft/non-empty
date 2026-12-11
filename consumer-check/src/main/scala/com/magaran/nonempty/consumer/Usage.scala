@@ -48,6 +48,10 @@ object Usage {
 
   def withAnything(roles: NonEmptySet[String]): NonEmptySet[Any] = roles ++ List(42)
 
+  def rolesAsAnything(roles: NonEmptySet[String]): Set[Any] = roles.toSet
+
+  def rolesWidened(roles: NonEmptySet[String]): Set[Any] = roles.toSet[Any]
+
   def adultPairings(users: NonEmptyVec[User], partners: NonEmptyVec[User]): Vector[(String, String)] =
     for {
       user    <- users if user.age >= 18

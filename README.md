@@ -48,7 +48,8 @@ precise result type the non-emptiness allows:
 - An operation that can remove every element returns the plain collection: `filter`, `tail`, `drop`, `take`,
   `partition`, `flatMap` to collections that may be empty, and so on.
 - `toVector` on a `NonEmptyVec` and `toSet` on a `NonEmptySet` give back the plain collection, the same instance.
-  Converting to another collection gives its non-empty type where there is one: `NonEmptyVec#toSet` is a
+  `toSet` widens too, as on a `Set`: `val anything: Set[Any] = roles.toSet` gives a new set where the old one could
+  not answer for every element of the wider type, such as a sorted set or a map's key set. Converting to another collection gives its non-empty type where there is one: `NonEmptyVec#toSet` is a
   `NonEmptySet`, `NonEmptySet#toVector` a `NonEmptyVec`, and `toList` a `::`.
 
 `flatMap` takes its result type from the function's, through `NonEmptyVec.FlatMapResult` (`NonEmptySet.FlatMapResult`),

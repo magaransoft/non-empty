@@ -42,8 +42,9 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
     rest from iterator. Rebuild = right when widening: `TreeSet[String]` kept as `Set[Any]` → `contains(42)` =
     `ClassCastException` in its ordering. NEVER `Set.from` there: Scala 3.9 std also keeps map key sets → `IntMap` /
     `LongMap` key set as `Set[Any]` → `contains("x")` = `ClassCastException`.
-  - `NonEmptySet#toSet: Set[A]` = wrapped instance, NO type param (std `toSet[B]` = `Set.from` → rebuilds non-std
-    sets). Widen: `toSet.toSet[B]`.
+  - `NonEmptySet#toSet[B >: A]: Set[B]` = `inline`, `summonFrom` on `Set[A] =:= Set[B]` (same as `++`): exact → wrapped
+    instance (sorted / custom-equality kept); wider → `setOf` (as `parse[B]`). NEVER widen via std `toSet[B]` /
+    `Set.from` (map key set bug above).
 - `CanEqual` given in companion, same type both sides (strict equality; not `Seq` subtype → no std one applies). No
   `NonEmptyVec` vs `Vector` `CanEqual` → compare via `.toVector`.
 - Every alphanumeric method taking a parameter = `infix` (extensions + `WithFilter` members): std collections accept
