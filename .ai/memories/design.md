@@ -18,8 +18,9 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
     `tails`, `inits`, `subsets`, ...).
   - mixed: outer may be empty, inner provably not → plain outer of non-empty (`transpose` of plain rows:
     `Vector[NonEmptyVec[B]]` / `Set[NonEmptySet[B]]`, each column has one element per row).
-- Extra overloads, only where they improve result type (names + shapes stay std's): `flatMap(A => NonEmptyX[B])`,
-  receiver-nested `flatten` / `transpose` (`NonEmptyX[NonEmptyX[B]]`), `zip(NonEmptyVec | NonEmptySet)`.
+- Extra overloads, only where they improve result type (names + shapes stay std's): receiver-nested `flatten`
+  (`NonEmptyX[NonEmptyVec[B]]` + `NonEmptyX[NonEmptySet[B]]`, both kinds) / `transpose` (`NonEmptyX[NonEmptyX[B]]`),
+  `zip(NonEmptyVec | NonEmptySet)`, `WithFilter#flatMap` per inner kind. `flatMap` itself = type class, below.
 - Removed (meaningless on non-empty) → plain omission → "not a member" compile err: `isEmpty`, `nonEmpty`,
   `headOption`, `lastOption`, `maxOption`, `minOption`, `maxByOption`, `minByOption`, `reduceOption`,
   `reduceLeftOption`, `reduceRightOption`.
@@ -65,8 +66,16 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
   recursion (specs run every forwarder).
 - Right-assoc `+:` / `++:` → extension on left operand (`extension [B](element: B) def +: [A <: B](vector:
   NonEmptyVec[A])`). Widens like Vector: `"zero" +: numbers` = `NonEmptyVec[Any]`.
-- Overloads differing only in fn result type (`flatMap(A => NonEmptyVec[B])` vs `flatMap(A => IterableOnce[B])`)
-  resolve right at call site. Same erasure → `@targetName` on one.
+- NEVER overload an extension on a lambda param's result type: each alternative has own receiver type param `A` → Scala
+  can't pre-type lambda → resolves only via expected type → `val x = nev.flatMap(n => ...)` + 2-generator `for` w/o
+  ascription = "Ambiguous overload" (PR #2 review). Members fine (`WithFilter`: `A` fixed by class). Same erasure →
+  `@targetName`.
+- `flatMap` = ONE extension `flatMap[Inner, Result](function: A => Inner)(using FlatMapResult[Inner, Result]): Result`.
+  `NonEmptyVec.FlatMapResult[-Inner, Result]` (sealed, in companion, `@implicitNotFound` msg): `NonEmptyVec[B]` /
+  `NonEmptySet[B]` → `NonEmptyVec[B]`, `IterableOnce[B]` → `Vector[B]` (Set: same kinds → `NonEmptySet[B]`, else
+  `Set[B]`). Instances = private stateless objects, `asInstanceOf` per element type (as std `<:<.refl`) → no alloc per
+  call. Rejected: implicit value class holding overloads (`-source:future` rejects), match type result (illegal
+  pattern inside companion; outside, opaque never provably disjoint → only first case reduces).
 - `lazyZip` → `asInstanceOf` widening `LazyZip2[A, B, this.type]` → `LazyZip2[A, B, Vector[A]]` (`Set[A]`): singleton
   source type = NonEmptyX, no `BuildFrom` → `lazyZip(...).map` wouldn't compile. Only cast in lib; comment at site.
 - `NonEmptySet#++` / `concat` = ONE `inline` method, `summonFrom { case (Set[A] =:= Set[B]) => set's own concat; case _ =>
@@ -77,8 +86,10 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
   iteration order (PR #2 review).
 - `for ... yield` keeps non-empty type (extension `map` / `flatMap`). Guard → `withFilter` → own `NonEmptyVec.WithFilter[+A]` /
   `NonEmptySet.WithFilter[A]` (std WithFilter's `map` / `flatMap` / `foreach` / `withFilter`, delegating to std) → plain
-  results. Its `flatMap` takes non-empty inner too: std `WithFilter#flatMap` wants `IterableOnce` → guard + non-empty
-  generator wouldn't compile (PR #2 review). Same one allocation per guard as std.
+  results. Its `flatMap` takes non-empty inner of either kind too: std `WithFilter#flatMap` wants `IterableOnce` →
+  guard + non-empty generator wouldn't compile (PR #2 review). Same one allocation per guard as std.
+- Specs assert result types on un-ascribed `val`s too (`val x = ...; val typed: T = x`): ascribed-only specs hid the
+  `flatMap` ambiguity.
 - Never add `Conversion` back: ambiguity vs extensions (`head`, `filter`, `toVector`) + removed methods reachable
   again through it.
 

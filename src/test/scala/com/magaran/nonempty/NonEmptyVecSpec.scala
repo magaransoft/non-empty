@@ -201,9 +201,52 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
       doubled.toVector shouldBe vector.flatMap(number => Vector(number, number))
     }
 
+    it("flat-maps to non-empty sets into a non-empty vector, in order") {
+      val signed: NonEmptyVec[Int] = numbers.flatMap(number => NonEmptySet(number, -number))
+      signed.toVector shouldBe vector.flatMap(number => Set(number, -number))
+      val pairs: NonEmptyVec[(Int, String)] = for {
+        number <- numbers
+        letter <- NonEmptySet("a")
+      } yield (number, letter)
+      pairs.toVector shouldBe vector.map(number => (number, "a"))
+    }
+
     it("flat-maps to collections that may be empty into a Vector") {
       val evens: Vector[Int] = numbers.flatMap(number => if (number % 2 == 0) List(number) else Nil)
       evens shouldBe Vector(2)
+    }
+
+    it("picks flatMap's result type with no expected type, in calls and in for comprehensions") {
+      val same      = numbers.flatMap(number => NonEmptyVec(number))
+      val crossKind = numbers.flatMap(number => NonEmptySet(number))
+      val plain     = numbers.flatMap(number => List(number))
+      val pairs = for {
+        number <- numbers
+        letter <- NonEmptyVec("a")
+      } yield (number, letter)
+      val mixedPairs = for {
+        number <- numbers
+        letter <- NonEmptySet("a")
+      } yield (number, letter)
+      val guardedPairs = for {
+        number <- numbers if number > 2
+        letter <- NonEmptySet("a")
+      } yield (number, letter)
+      val flattened                                   = NonEmptyVec(NonEmptySet(1), NonEmptySet(2)).flatten
+      val sameTyped: NonEmptyVec[Int]                 = same
+      val crossKindTyped: NonEmptyVec[Int]            = crossKind
+      val plainTyped: Vector[Int]                     = plain
+      val pairsTyped: NonEmptyVec[(Int, String)]      = pairs
+      val mixedPairsTyped: NonEmptyVec[(Int, String)] = mixedPairs
+      val guardedPairsTyped: Vector[(Int, String)]    = guardedPairs
+      val flattenedTyped: NonEmptyVec[Int]            = flattened
+      sameTyped.toVector shouldBe vector
+      crossKindTyped.toVector shouldBe vector
+      plainTyped shouldBe vector
+      pairsTyped.toVector shouldBe vector.map(number => (number, "a"))
+      mixedPairsTyped.toVector shouldBe vector.map(number => (number, "a"))
+      guardedPairsTyped shouldBe Vector((3, "a"), (3, "a"))
+      flattenedTyped.toVector shouldBe Vector(1, 2)
     }
 
     it("flattens non-empty vectors into a non-empty vector, other collections into a Vector") {
@@ -212,6 +255,12 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
       flat.toVector shouldBe Vector(1, 2, 3)
       val fromLists: Vector[Int] = NonEmptyVec(List(1), Nil).flatten
       fromLists shouldBe Vector(1)
+    }
+
+    it("flattens non-empty sets into a non-empty vector") {
+      val nested: NonEmptyVec[NonEmptySet[Int]] = NonEmptyVec(NonEmptySet(1), NonEmptySet(2), NonEmptySet(1))
+      val flat: NonEmptyVec[Int]                = nested.flatten
+      flat.toVector shouldBe Vector(1, 2, 1)
     }
 
     it("transposes into non-empty columns: of a non-empty vector from non-empty rows, of a Vector from others") {
@@ -320,6 +369,11 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
         offset <- List(10)
       } yield number + offset
       fromList shouldBe Vector(13, 13)
+      val fromSet: Vector[Int] = for {
+        number <- numbers if number > 2
+        offset <- NonEmptySet(10, 20)
+      } yield number + offset
+      fromSet shouldBe vector.withFilter(_ > 2).flatMap(number => Set(10, 20).map(number + _))
       val twoGuards: Vector[Int] =
         for (
           number <- numbers if number > 1

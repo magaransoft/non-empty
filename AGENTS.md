@@ -18,10 +18,12 @@ pre-1.0. Coordinates `com.magaran:non-empty_3`, pkg `com.magaran.nonempty`.
 ## Map
 
 - `src/main/scala/com/magaran/nonempty/` — `NonEmptyVec.scala`, `NonEmptySet.scala`: opaque type + companion
-  (constructors, `CanEqual`, `given` → nested `Operations` object holding every extension).
+  (constructors, `CanEqual`, `WithFilter`, `FlatMapResult` type class, `given` → nested `Operations` object holding
+  every extension).
 - `src/test/scala/com/magaran/nonempty/` — `NonEmptyVecSpec` / `NonEmptySetSpec` (behavior vs std, result types
-  ascribed); `ApiCompletenessSpec` + `ApiSurface` macro (std API vs extensions, exclusions w/ reasons);
-  `TypeBoundariesSpec` (removed methods, no conversion: message pins + controls).
+  ascribed, un-ascribed `val`s checked by assignment); `ApiCompletenessSpec` + `ApiSurface` macro (std API vs
+  extensions, exclusions w/ reasons); `TypeBoundariesSpec` (removed methods, no conversion, `flatMap` to non-collection:
+  message pins + controls).
 - `consumer-check/` — unpublished sbt project: app-shaped usage, compiled as main under full app scalac set.
 
 ## Gate

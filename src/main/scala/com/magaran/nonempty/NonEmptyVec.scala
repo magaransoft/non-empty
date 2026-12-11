@@ -1,5 +1,6 @@
 package com.magaran.nonempty
 
+import scala.annotation.implicitNotFound
 import scala.annotation.targetName
 import scala.collection.mutable
 import scala.collection.Factory
@@ -55,14 +56,18 @@ object NonEmptyVec {
   given nonEmptyVecCanEqual[A, B](using CanEqual[A, B]): CanEqual[NonEmptyVec[A], NonEmptyVec[B]] = CanEqual.derived
 
   /** What a guard in a `for` comprehension yields: the standard `WithFilter`'s four operations, with `flatMap` also
-    * taking a function to a non-empty vector, as `NonEmptyVec#flatMap` does, so a non-empty generator can follow the
-    * guard. A guard can drop every element, so every result is a plain `Vector`.
+    * taking a function to a non-empty vector or set, as `NonEmptyVec#flatMap` does, so a non-empty generator can
+    * follow the guard. A guard can drop every element, so every result is a plain `Vector`.
     */
   final class WithFilter[+A] private[NonEmptyVec] (vector: Vector[A], predicate: A => Boolean) {
 
     infix def map[B](function: A => B): Vector[B] = vector.withFilter(predicate).map(function)
 
     infix def flatMap[B](function: A => NonEmptyVec[B]): Vector[B] = vector.withFilter(predicate).flatMap(function)
+
+    @targetName("flatMapNonEmptySet")
+    infix def flatMap[B](function: A => NonEmptySet[B]): Vector[B] =
+      vector.withFilter(predicate).flatMap(element => function(element).toSet)
 
     @targetName("flatMapIterableOnce")
     infix def flatMap[B](function: A => IterableOnce[B]): Vector[B] = vector.withFilter(predicate).flatMap(function)
@@ -71,6 +76,47 @@ object NonEmptyVec {
 
     infix def withFilter(other: A => Boolean): WithFilter[A] =
       new WithFilter(vector, element => predicate(element) && other(element))
+  }
+
+  /** What `NonEmptyVec#flatMap` gives for a function returning `Inner`. A function to a non-empty vector or a non-empty
+    * set gives a non-empty vector; one to any other collection, which may be empty, gives a plain `Vector`.
+    *
+    * A type class rather than three `flatMap` overloads: Scala chooses among overloaded extension methods by a lambda's
+    * result type only when the call has an expected type, so `val pairs = for (a <- as; b <- bs) yield (a, b)` would
+    * not compile.
+    */
+  @implicitNotFound("NonEmptyVec#flatMap needs a function returning a collection, but this one returns ${Inner}")
+  sealed trait FlatMapResult[-Inner, Result] {
+    private[nonempty] def flatMap[A](vector: Vector[A], function: A => Inner): Result
+  }
+
+  object FlatMapResult {
+
+    given nonEmptyVec[B]: FlatMapResult[NonEmptyVec[B], NonEmptyVec[B]] =
+      FromNonEmptyVec.asInstanceOf[FlatMapResult[NonEmptyVec[B], NonEmptyVec[B]]]
+
+    given nonEmptySet[B]: FlatMapResult[NonEmptySet[B], NonEmptyVec[B]] =
+      FromNonEmptySet.asInstanceOf[FlatMapResult[NonEmptySet[B], NonEmptyVec[B]]]
+
+    given iterableOnce[B]: FlatMapResult[IterableOnce[B], Vector[B]] =
+      FromIterableOnce.asInstanceOf[FlatMapResult[IterableOnce[B], Vector[B]]]
+
+    // Stateless, so one shared instance each, cast to the element type as the standard library's `<:<.refl` is: no
+    // allocation per call.
+    private object FromNonEmptyVec extends FlatMapResult[NonEmptyVec[Any], NonEmptyVec[Any]] {
+      private[nonempty] def flatMap[A](vector: Vector[A], function: A => NonEmptyVec[Any]): NonEmptyVec[Any] =
+        vector.flatMap(function)
+    }
+
+    private object FromNonEmptySet extends FlatMapResult[NonEmptySet[Any], NonEmptyVec[Any]] {
+      private[nonempty] def flatMap[A](vector: Vector[A], function: A => NonEmptySet[Any]): NonEmptyVec[Any] =
+        vector.flatMap(element => function(element).toSet)
+    }
+
+    private object FromIterableOnce extends FlatMapResult[IterableOnce[Any], Vector[Any]] {
+      private[nonempty] def flatMap[A](vector: Vector[A], function: A => IterableOnce[Any]): Vector[Any] =
+        vector.flatMap(function)
+    }
   }
 
   /** Every extension method, kept in an object of their own so that none overloads the constructor `apply`:
@@ -101,6 +147,14 @@ object NonEmptyVec {
 
       /** Rows to columns. Every row must have the same length, as `Vector#transpose` requires. */
       def transpose: NonEmptyVec[NonEmptyVec[B]] = nested.transpose
+    }
+
+    // A vector of non-empty sets flattens to a non-empty vector too.
+    extension [B](nested: NonEmptyVec[NonEmptySet[B]]) {
+
+      /** Every inner set's elements, set by set, in order: never empty, since each inner set has one. */
+      @targetName("flattenNonEmptySets")
+      def flatten: NonEmptyVec[B] = nested.flatMap(_.toSet)
     }
 
     extension [A](vector: NonEmptyVec[A]) {
@@ -175,12 +229,14 @@ object NonEmptyVec {
 
       infix def map[B](function: A => B): NonEmptyVec[B] = vector.map(function)
 
-      /** Each element to a non-empty vector, concatenated: never empty. */
-      infix def flatMap[B](function: A => NonEmptyVec[B]): NonEmptyVec[B] = vector.flatMap(function)
-
-      /** Each element to a collection that may be empty, concatenated: may be empty. */
-      @targetName("flatMapIterableOnce")
-      infix def flatMap[B](function: A => IterableOnce[B]): Vector[B] = vector.flatMap(function)
+      /** Each element to a collection, concatenated in order. To a non-empty vector or set, never empty: a
+        * `NonEmptyVec`. To any other collection, which may be empty: a plain `Vector`. [[FlatMapResult]] picks the
+        * result type from the function's.
+        */
+      infix def flatMap[Inner, Result](function: A => Inner)(
+        using flatMapResult: FlatMapResult[Inner, Result]
+      ): Result =
+        flatMapResult.flatMap(vector, function)
 
       def flatten[B](using toIterableOnce: A => IterableOnce[B]): Vector[B] = vector.flatten
 

@@ -58,3 +58,13 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   dropped overload passed. Now normalized param types per clause + explicit extras list.
 - P3 (infix): extensions lacked `infix` → `nes union s`, `nev contains x` fail under app `-Werror` (std: fine; tests
   hid it via test-only `-Wconf` silence). Fix: `infix` on every alphanumeric method w/ a parameter + macro guard.
+- P3 (README `flatMap` cross-kind): `nev.flatMap(n => NonEmptySet(n))` (+ reverse) didn't compile; README promised
+  `flatMap` to non-empty collections keeps type. Owner chose cross-kind support over README-only caveat. Adding 3rd
+  extension overload exposed pre-existing bug: 2 committed overloads (`NonEmptyVec[B]` / `IterableOnce[B]` result)
+  resolved only via expected type → un-ascribed `val x = nev.flatMap(n => ...)` + `val pairs = for (a <- as; b <- bs)
+  yield ...` = "Ambiguous overload" (specs always ascribed → hidden). Cause: per-alternative extension type param `A`
+  → lambda not pre-typed. Probed: (1) type class `FlatMapResult[Inner, Result]` → all shapes OK, `-source:future` OK;
+  (2) implicit value class w/ overloads → OK under app opts, `-source:future` rejects (wants `given Conversion`);
+  (3) helper value class w/ overloaded `apply` → infix call warns; (4) owner asked match type → inside companion =
+  illegal alias pattern (SIP-56), outside → opaque not provably disjoint → stuck past first case. Owner chose (1).
+  Cross-kind nested `flatten` + `WithFilter#flatMap` overloads added (members / no-arg → no ambiguity).

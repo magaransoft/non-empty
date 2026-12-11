@@ -43,13 +43,26 @@ Every public method of `Vector` (and of `Set`, for `NonEmptySet`) is available u
 precise result type the non-emptiness allows:
 
 - An operation that keeps at least one element returns the non-empty type: `map`, `distinct`, `sortBy`, `appended`,
-  `zipWithIndex`, `scanLeft`, `flatMap` to non-empty collections, and so on. `groupBy`, `grouped`, `sliding` and
-  `permutations` give non-empty groups.
+  `zipWithIndex`, `scanLeft`, `flatMap` to a `NonEmptyVec` or a `NonEmptySet` (either kind, on either type), and so
+  on. `groupBy`, `grouped`, `sliding` and `permutations` give non-empty groups.
 - An operation that can remove every element returns the plain collection: `filter`, `tail`, `drop`, `take`,
   `partition`, `flatMap` to collections that may be empty, and so on.
 - `toVector` on a `NonEmptyVec` and `toSet` on a `NonEmptySet` give back the plain collection, the same instance.
   Converting to another collection gives its non-empty type where there is one: `NonEmptyVec#toSet` is a
   `NonEmptySet`, `NonEmptySet#toVector` a `NonEmptyVec`, and `toList` a `::`.
+
+`flatMap` takes its result type from the function's, through `NonEmptyVec.FlatMapResult` (`NonEmptySet.FlatMapResult`),
+so a `for` comprehension over non-empty generators of either kind stays non-empty, of the first generator's kind. A
+guard can drop every element, so it gives the plain collection:
+
+```scala
+val roles: NonEmptySet[String] = NonEmptySet("admin", "editor")
+
+numbers.flatMap(number => NonEmptySet(number, -number))     // NonEmptyVec[Int]
+for (number <- numbers; role <- roles) yield (number, role) // NonEmptyVec[(Int, String)]
+for (number <- numbers if number > 1; role <- roles) yield (number, role) // Vector[(Int, String)]
+numbers.flatMap(number => number + 1)                       // does not compile: Int is not a collection
+```
 
 Methods whose answer is fixed on a non-empty collection are not offered, so calling one is a compile error:
 `isEmpty`, `nonEmpty`, `headOption`, `lastOption`, `maxOption`, `minOption`, `maxByOption`, `minByOption`,

@@ -54,6 +54,29 @@ object Usage {
       partner <- partners
     } yield (user.name, partner.name)
 
+  def userRoles(users: NonEmptyVec[User], rolesOf: User => NonEmptySet[String]): NonEmptyVec[(String, String)] =
+    for {
+      user <- users
+      role <- rolesOf(user)
+    } yield (user.name, role)
+
+  def adultRoles(users: NonEmptyVec[User], rolesOf: User => NonEmptySet[String]): Vector[String] =
+    for {
+      user <- users if user.age >= 18
+      role <- rolesOf(user)
+    } yield role
+
+  def rolesHeld(roles: NonEmptySet[String], holders: String => NonEmptyVec[User]): NonEmptySet[Int] =
+    roles flatMap holders map (_.age)
+
+  def assignmentCount(users: NonEmptyVec[User], rolesOf: User => NonEmptySet[String]): Int = {
+    val assignments = for {
+      user <- users
+      role <- rolesOf(user)
+    } yield (user.name, role)
+    assignments.length
+  }
+
   def rolesByLevel(roles: NonEmptySet[String], levels: NonEmptySet[Int]): Set[(String, Int)] =
     for {
       role  <- roles if role.nonEmpty
