@@ -87,3 +87,9 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   already in `++` / `concat`, and documented workaround `toSet.toSet[B]` = std's map key set bug. Owner: `inline
   toSet[B >: A]`, exact → instance, wider → `setOf`. Rejected: docs-only (only safe widening left =
   `NonEmptySet.unsafeFrom[Any](ids.toSet).toSet` detour).
+- P2 (array / string callbacks): `Vector(1).flatMap(n => Array(n))`, `Set("abc").flatMap(identity)` compile on std
+  (lambda result typed `IterableOnce` → Scala converts); `FlatMapResult` saw raw `Array[Int]` / `String` → "needs a
+  function returning a collection". Guarded `WithFilter#flatMap` overloads: same (overloads → no conversion). Owner:
+  `Array` + `String` instances per type class, `Array` + `String` overloads per `WithFilter`. Rejected: catch-all
+  instance summoning any conversion to `IterableOnce` (priority layering vs `<:<`, Scala 3 discourages user
+  conversions; `Array` + `String` = all std converts). `flatten` already fine (implicit `A => IterableOnce[B]` param).

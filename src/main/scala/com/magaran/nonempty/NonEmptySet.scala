@@ -2,8 +2,10 @@ package com.magaran.nonempty
 
 import scala.annotation.implicitNotFound
 import scala.annotation.targetName
+import scala.collection.immutable.ArraySeq
 import scala.collection.immutable.HashSet
 import scala.collection.immutable.ListSet
+import scala.collection.immutable.WrappedString
 import scala.collection.mutable
 import scala.collection.Factory
 import scala.collection.IterableOps.SizeCompareOps
@@ -85,7 +87,9 @@ object NonEmptySet {
 
   /** What a guard in a `for` comprehension yields: the standard `WithFilter`'s four operations, with `flatMap` also
     * taking a function to a non-empty set or vector, as `NonEmptySet#flatMap` does, so a non-empty generator can
-    * follow the guard. A guard can drop every element, so every result is a plain `Set`.
+    * follow the guard. A guard can drop every element, so every result is a plain `Set`. An array or string generator
+    * works as on a `Set`: overloads of their own, since an overloaded method applies no conversion to the function's
+    * result.
     */
   final class WithFilter[A] private[NonEmptySet] (set: Set[A], predicate: A => Boolean) {
 
@@ -100,6 +104,14 @@ object NonEmptySet {
     @targetName("flatMapIterableOnce")
     infix def flatMap[B](function: A => IterableOnce[B]): Set[B] = set.withFilter(predicate).flatMap(function)
 
+    @targetName("flatMapArray")
+    infix def flatMap[B](function: A => Array[B]): Set[B] =
+      set.withFilter(predicate).flatMap(element => ArraySeq.unsafeWrapArray(function(element)))
+
+    @targetName("flatMapString")
+    infix def flatMap(function: A => String): Set[Char] =
+      set.withFilter(predicate).flatMap(element => new WrappedString(function(element)))
+
     infix def foreach[U](function: A => U): Unit = set.withFilter(predicate).foreach(function)
 
     infix def withFilter(other: A => Boolean): WithFilter[A] =
@@ -107,7 +119,8 @@ object NonEmptySet {
   }
 
   /** What `NonEmptySet#flatMap` gives for a function returning `Inner`. A function to a non-empty set or a non-empty
-    * vector gives a non-empty set; one to any other collection, which may be empty, gives a plain `Set`.
+    * vector gives a non-empty set; one to any other collection, which may be empty, gives a plain `Set`, and so does one
+    * to an array or a string, which `Set#flatMap` takes as collections too.
     *
     * A type class rather than three `flatMap` overloads: Scala chooses among overloaded extension methods by a lambda's
     * result type only when the call has an expected type, so `val pairs = for (a <- as; b <- bs) yield (a, b)` would
@@ -129,6 +142,12 @@ object NonEmptySet {
     given iterableOnce[B]: FlatMapResult[IterableOnce[B], Set[B]] =
       FromIterableOnce.asInstanceOf[FlatMapResult[IterableOnce[B], Set[B]]]
 
+    // `Set#flatMap` takes a function to `IterableOnce`, so Scala converts an array or a string the function returns.
+    // The type class sees the function's own result type, unconverted: these two wrap it as that conversion does.
+    given array[B]: FlatMapResult[Array[B], Set[B]] = FromArray.asInstanceOf[FlatMapResult[Array[B], Set[B]]]
+
+    given string: FlatMapResult[String, Set[Char]] = FromString
+
     // Stateless, so one shared instance each, cast to the element type as the standard library's `<:<.refl` is: no
     // allocation per call.
     private object FromNonEmptySet extends FlatMapResult[NonEmptySet[Any], NonEmptySet[Any]] {
@@ -144,6 +163,17 @@ object NonEmptySet {
     private object FromIterableOnce extends FlatMapResult[IterableOnce[Any], Set[Any]] {
       private[nonempty] def flatMap[A](set: Set[A], function: A => IterableOnce[Any]): Set[Any] =
         set.flatMap(function)
+    }
+
+    // An `Array[Any]` erases to `Object`, not `Object[]`, so the shared instance takes an `Array[Int]` too.
+    private object FromArray extends FlatMapResult[Array[Any], Set[Any]] {
+      private[nonempty] def flatMap[A](set: Set[A], function: A => Array[Any]): Set[Any] =
+        set.flatMap(element => ArraySeq.unsafeWrapArray(function(element)))
+    }
+
+    private object FromString extends FlatMapResult[String, Set[Char]] {
+      private[nonempty] def flatMap[A](set: Set[A], function: A => String): Set[Char] =
+        set.flatMap(element => new WrappedString(function(element)))
     }
   }
 

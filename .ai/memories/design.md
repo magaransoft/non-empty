@@ -75,9 +75,12 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
   `@targetName`.
 - `flatMap` = ONE extension `flatMap[Inner, Result](function: A => Inner)(using FlatMapResult[Inner, Result]): Result`.
   `NonEmptyVec.FlatMapResult[-Inner, Result]` (sealed, in companion, `@implicitNotFound` msg): `NonEmptyVec[B]` /
-  `NonEmptySet[B]` → `NonEmptyVec[B]`, `IterableOnce[B]` → `Vector[B]` (Set: same kinds → `NonEmptySet[B]`, else
-  `Set[B]`). Instances = private stateless objects, `asInstanceOf` per element type (as std `<:<.refl`) → no alloc per
-  call. Rejected: implicit value class holding overloads (`-source:future` rejects), match type result (illegal
+  `NonEmptySet[B]` → `NonEmptyVec[B]`, `IterableOnce[B]` / `Array[B]` → `Vector[B]`, `String` → `Vector[Char]`
+  (Set: same kinds → `NonEmptySet[B]`, else `Set[B]` / `Set[Char]`). `Array` / `String` instances needed: std
+  `flatMap(A => IterableOnce[B])` converts lambda result, type class sees it raw (PR #2 review). Wrap w/o copy
+  (`ArraySeq.unsafeWrapArray`, `new WrappedString`), never rely on implicit conversion. Instances = private stateless
+  objects, `asInstanceOf` per element type (as std `<:<.refl`) → no alloc per call (`Array[Any]` erases to `Object` →
+  shared array instance takes `int[]`). Rejected: implicit value class holding overloads (`-source:future` rejects), match type result (illegal
   pattern inside companion; outside, opaque never provably disjoint → only first case reduces).
 - `lazyZip` → `asInstanceOf` widening `LazyZip2[A, B, this.type]` → `LazyZip2[A, B, Vector[A]]` (`Set[A]`): singleton
   source type = NonEmptyX, no `BuildFrom` → `lazyZip(...).map` wouldn't compile. Only cast in lib; comment at site.
@@ -90,7 +93,9 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
 - `for ... yield` keeps non-empty type (extension `map` / `flatMap`). Guard → `withFilter` → own `NonEmptyVec.WithFilter[+A]` /
   `NonEmptySet.WithFilter[A]` (std WithFilter's `map` / `flatMap` / `foreach` / `withFilter`, delegating to std) → plain
   results. Its `flatMap` takes non-empty inner of either kind too: std `WithFilter#flatMap` wants `IterableOnce` →
-  guard + non-empty generator wouldn't compile (PR #2 review). Same one allocation per guard as std.
+  guard + non-empty generator wouldn't compile (PR #2 review). Plus `Array[B]` / `String` overloads: overloaded member
+  → no conversion of lambda result → array / string generator after guard wouldn't compile (PR #2 review). Same one
+  allocation per guard as std.
 - Specs assert result types on un-ascribed `val`s too (`val x = ...; val typed: T = x`): ascribed-only specs hid the
   `flatMap` ambiguity.
 - Context params = `using` clauses (std: `implicit`). Explicit arg w/o `using` → std warns (3.9, err under app

@@ -216,6 +216,22 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
       evens shouldBe Vector(2)
     }
 
+    it("flat-maps to arrays and strings into a Vector, as Vector does") {
+      val fromArrays: Vector[Int] = numbers.flatMap(number => Array(number, number))
+      fromArrays shouldBe vector.flatMap(number => Array(number, number))
+      val noneFromArrays: Vector[Int] = numbers.flatMap(_ => Array.empty[Int])
+      noneFromArrays shouldBe Vector.empty[Int]
+      val words                     = NonEmptyVec("ab", "", "c")
+      val fromStrings: Vector[Char] = words.flatMap(identity)
+      fromStrings shouldBe Vector("ab", "", "c").flatMap(identity)
+      val inferredArrays                     = numbers.flatMap(number => Array(number))
+      val inferredStrings                    = words.flatMap(word => word)
+      val inferredArraysTyped: Vector[Int]   = inferredArrays
+      val inferredStringsTyped: Vector[Char] = inferredStrings
+      inferredArraysTyped shouldBe vector
+      inferredStringsTyped shouldBe Vector('a', 'b', 'c')
+    }
+
     it("picks flatMap's result type with no expected type, in calls and in for comprehensions") {
       val same      = numbers.flatMap(number => NonEmptyVec(number))
       val crossKind = numbers.flatMap(number => NonEmptySet(number))
@@ -383,6 +399,25 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
       val seen = mutable.ArrayBuffer.empty[Int]
       for (number <- numbers if number < 3) seen += number
       seen.toVector shouldBe Vector(1, 2)
+    }
+
+    it("generates from arrays and strings after a guard, as Vector does") {
+      val fromArray: Vector[Int] = for {
+        number <- numbers if number > 2
+        copy   <- Array(number, number)
+      } yield copy
+      fromArray shouldBe Vector(3, 3, 3, 3)
+      val fromString: Vector[Char] = for {
+        word   <- NonEmptyVec("ab", "c") if word.length > 1
+        letter <- word
+      } yield letter
+      fromString shouldBe Vector('a', 'b')
+      val inferred = for {
+        number <- numbers if number > 2
+        copy   <- Array(number)
+      } yield copy
+      val inferredTyped: Vector[Int] = inferred
+      inferredTyped shouldBe Vector(3, 3)
     }
   }
 

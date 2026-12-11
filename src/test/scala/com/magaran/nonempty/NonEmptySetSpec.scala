@@ -279,6 +279,22 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       evens shouldBe Set(2)
     }
 
+    it("flat-maps to arrays and strings into a Set, as Set does") {
+      val fromArrays: Set[Int] = numbers.flatMap(number => Array(number, -number))
+      fromArrays shouldBe set.flatMap(number => Array(number, -number))
+      val noneFromArrays: Set[Int] = numbers.flatMap(_ => Array.empty[Int])
+      noneFromArrays shouldBe Set.empty[Int]
+      val words                  = NonEmptySet("ab", "", "bc")
+      val fromStrings: Set[Char] = words.flatMap(identity)
+      fromStrings shouldBe Set("ab", "", "bc").flatMap(identity)
+      val inferredArrays                  = numbers.flatMap(number => Array(number))
+      val inferredStrings                 = words.flatMap(word => word)
+      val inferredArraysTyped: Set[Int]   = inferredArrays
+      val inferredStringsTyped: Set[Char] = inferredStrings
+      inferredArraysTyped shouldBe set
+      inferredStringsTyped shouldBe Set('a', 'b', 'c')
+    }
+
     it("picks flatMap's result type with no expected type, in calls and in for comprehensions") {
       val same      = numbers.flatMap(number => NonEmptySet(number))
       val crossKind = numbers.flatMap(number => NonEmptyVec(number))
@@ -453,6 +469,25 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       val seen = mutable.Set.empty[Int]
       for (number <- numbers if number < 3) seen += number
       seen.toSet shouldBe Set(1, 2)
+    }
+
+    it("generates from arrays and strings after a guard, as Set does") {
+      val fromArray: Set[Int] = for {
+        number <- numbers if number > 2
+        signed <- Array(number, -number)
+      } yield signed
+      fromArray shouldBe Set(3, -3)
+      val fromString: Set[Char] = for {
+        word   <- NonEmptySet("ab", "c") if word.length > 1
+        letter <- word
+      } yield letter
+      fromString shouldBe Set('a', 'b')
+      val inferred = for {
+        number <- numbers if number > 2
+        copy   <- Array(number)
+      } yield copy
+      val inferredTyped: Set[Int] = inferred
+      inferredTyped shouldBe Set(3)
     }
   }
 
