@@ -39,15 +39,36 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
     * or a string, which the standard `flatMap` takes through a conversion that no overloaded method applies.
     */
   private val extraOverloads: Map[String, String] = Map(
-    "zip[_](com.magaran.nonempty.NonEmptyCollection[_])" ->
+    "zip[_](com.magaran.nonempty.NonEmptyIterableOnce[_])" ->
       "zipping with a non-empty collection gives a non-empty result",
-    "flatMap[_](scala.Function1[_,com.magaran.nonempty.NonEmptyCollection[_]])" ->
+    "flatMap[_](scala.Function1[_,com.magaran.nonempty.NonEmptyIterableOnce[_]])" ->
       "flat-mapping to non-empty collections gives a non-empty result",
     "flatMap[_](scala.Function1[_,scala.Array[_] | scala.collection.IterableOnce[_]])" ->
       "the standard flatMap converts an array result, on any branch, which an overloaded method cannot",
     "flatMap[_](scala.Function1[_,java.lang.String])" ->
       "the standard flatMap converts a string result, which an overloaded method cannot",
   )
+
+  /** Members that refuse a call at compile time, on both types: the extension methods of the same names, which the
+    * `IterableOnce` companion offers every `IterableOnce`, deprecated, would otherwise answer.
+    */
+  private val refusedOnBoth: Set[String] = Set(
+    "isEmpty",
+    "nonEmpty",
+    "reduceOption[_](scala.Function2[_,_,_])",
+    "reduceLeftOption[_](scala.Function2[_,_,_])",
+    "reduceRightOption[_](scala.Function2[_,_,_])",
+    "toIterator",
+    "toStream",
+    "toIterable",
+    "toTraversable",
+    "copyToBuffer[_](scala.collection.mutable.Buffer[_])",
+    "/:[_](_)(scala.Function2[_,_,_])",
+    ":\\[_](_)(scala.Function2[_,_,_])",
+  )
+
+  /** The names every deprecated `IterableOnce` extension method goes by: a member of each type must take each name. */
+  private val extensionNames = ApiSurface.memberNames[scala.collection.IterableOnceExtensionMethods[ApiSurface.Element]]
 
   describe("ApiSurface") {
     it("tells overloads of one name and arity apart") {
@@ -96,9 +117,11 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
     }
   }
 
-  describe("NonEmptyCollection") {
-    it("stays a marker: it brings no public method to either type") {
-      ApiSurface.publicMethods[NonEmptyCollection[ApiSurface.Element]] shouldBe empty
+  describe("NonEmptyIterableOnce") {
+    it("brings no method beyond IterableOnce's, only refusals") {
+      ApiSurface.publicMethods[NonEmptyIterableOnce[ApiSurface.Element]] shouldBe
+        ApiSurface.publicMethods[IterableOnce[ApiSurface.Element]]
+      ApiSurface.refusedMethods[NonEmptyIterableOnce[ApiSurface.Element]] shouldBe refusedOnBoth
     }
   }
 
@@ -111,6 +134,14 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
 
     it("declares only flatten and transpose as extension methods, in its companion") {
       ApiSurface.extensionMethods[NonEmptyVec.type] shouldBe Set("flatten[_]", "transpose[_]")
+    }
+
+    it("refuses at compile time what the deprecated IterableOnce extensions would otherwise answer") {
+      ApiSurface.refusedMethods[NonEmptyVec[ApiSurface.Element]] shouldBe refusedOnBoth
+    }
+
+    it("finds a member, offered or refused, for every deprecated IterableOnce extension method") {
+      extensionNames.diff(ApiSurface.memberNames[NonEmptyVec[ApiSurface.Element]]) shouldBe empty
     }
 
     it("reads both surfaces, one entry per overload") {
@@ -150,6 +181,16 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
 
     it("declares only flatten and transpose as extension methods, in its companion") {
       ApiSurface.extensionMethods[NonEmptySet.type] shouldBe Set("flatten[_]", "transpose[_]")
+    }
+
+    it("refuses at compile time what the deprecated IterableOnce extensions would otherwise answer") {
+      // Set has no sameElements member: only the deprecated extension, which a Vector's own member hides.
+      ApiSurface.refusedMethods[NonEmptySet[ApiSurface.Element]] shouldBe
+        refusedOnBoth + "sameElements[_](scala.collection.IterableOnce[_])"
+    }
+
+    it("finds a member, offered or refused, for every deprecated IterableOnce extension method") {
+      extensionNames.diff(ApiSurface.memberNames[NonEmptySet[ApiSurface.Element]]) shouldBe empty
     }
 
     it("reads both surfaces, one entry per overload") {

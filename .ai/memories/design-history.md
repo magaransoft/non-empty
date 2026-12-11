@@ -167,3 +167,13 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   pair too) → deleting widening `concat` / `++` passed. Fix: type param clause rendered in place as `[_]` per param;
   extension's own type params dropped w/ receiver. Fixture: exact + widening overloads vs exact-only forwarder. Gate
   then passed unchanged: every member's type param count already = std's.
+- `NonEmptyIterableOnce` (owner, end of round 3): neither direction took ours as a collection (`nev ++ nev`,
+  `Vector(1).flatMap(_ => nev)`, `List(nev).flatten` all failed; probed). Owner asked: extend `IterableOnce`, refuse
+  removed methods via `inline` `compiletime.error` members? Probed: works, since std's `isEmpty` etc. on
+  `IterableOnce` = deprecated companion extensions (member shadows; generic `IterableOnce` code still gets std's
+  correct answers). Owner then reconsidered full `Seq` / `Set` hierarchy: rejected again, probed — `inline` error
+  override of inherited concrete member fails at definition (retained for dispatch) → removed methods callable again;
+  `:+` / `+:` / `++` / `union` / `|` / Set `+` final, `CC[B]` / `C` → plain; `Vector` sealed. Owner: rename marker
+  `NonEmptyCollection` → `NonEmptyIterableOnce`, extend `IterableOnce`, refusals. Not removed by this: marker +
+  non-empty overloads (they make the non-empty RESULT; `IterableOnce` only lets ours be accepted). Gate guard over
+  `IterableOnceExtensionMethods` names caught `/:` + `:\` (symbolic, missed by name grep).

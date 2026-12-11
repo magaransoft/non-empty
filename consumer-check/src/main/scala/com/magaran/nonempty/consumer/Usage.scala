@@ -169,4 +169,13 @@ object Usage {
     users.foreach(user => visits += user.name)
     visits.result()
   }
+
+  /** Where the standard library takes an `IterableOnce`, a non-empty collection goes as it is. */
+  def everyoneIn(teams: Vector[NonEmptyVec[User]]): Vector[User] = teams.flatten
+
+  def rolesOfAll(users: Vector[User], rolesOf: User => NonEmptySet[String]): Vector[String] = users.flatMap(rolesOf)
+
+  def withGuests(users: NonEmptyVec[User], guests: NonEmptyVec[User]): NonEmptyVec[User] = users ++ guests
+
+  def rolesAsSet(roles: NonEmptySet[String]): Set[String] = Set.from(roles)
 }

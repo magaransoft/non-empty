@@ -394,6 +394,20 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
       itemsTyped.map(_.toVector).toVector shouldBe Vector(Vector[Item](Pen("blue"), Sheet(4)))
     }
 
+    it("goes where the standard library takes an IterableOnce, and is taken where this type takes one") {
+      val others: NonEmptyVec[Int] = NonEmptyVec(7, 8)
+      Vector(1).flatMap(_ => others) shouldBe Vector(7, 8)
+      List(others, others).flatten shouldBe List(7, 8, 7, 8)
+      (Vector(0) ++ others) shouldBe Vector(0, 7, 8)
+      Vector.from(others) shouldBe Vector(7, 8)
+      (for { number <- Vector(1, 2); other <- others } yield number * other) shouldBe Vector(7, 8, 14, 16)
+      val joined                        = numbers ++ others
+      val joinedTyped: NonEmptyVec[Int] = joined
+      joinedTyped.toVector shouldBe vector ++ Vector(7, 8)
+      numbers.sameElements(NonEmptyVec(3, 1, 2, 3)) shouldBe true
+      numbers.startsWith(NonEmptyVec(3, 1)) shouldBe true
+    }
+
     it("zips with a non-empty collection into a non-empty vector, with others into a Vector") {
       val withVector: NonEmptyVec[(Int, String)] = numbers.zip(NonEmptyVec("a", "b"))
       withVector.toVector shouldBe Vector((3, "a"), (1, "b"))

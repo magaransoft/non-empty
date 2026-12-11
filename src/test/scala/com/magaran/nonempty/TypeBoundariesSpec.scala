@@ -6,9 +6,10 @@ import scala.compiletime.testing.Error
 import org.scalatest.funspec.AnyFunSpec
 import org.scalatest.matchers.should.Matchers
 
-/** What must not compile: the methods removed because their answer is fixed on a non-empty collection, `flatMap` to
-  * something other than a collection, and using a non-empty type where its plain collection is expected, since there is
-  * no implicit conversion.
+/** What must not compile: the methods removed because their answer is fixed on a non-empty collection, and the
+  * deprecated ones every `IterableOnce` gets, refused with what to use instead; `flatMap` to something other than a
+  * collection; and using a non-empty type where its plain collection is expected, since there is no implicit
+  * conversion. Where the standard library takes an `IterableOnce`, both types go.
   *
   * Each check pins the message it expects, and a control beside it compiles, so a failure means the boundary moved, not
   * that the snippet broke.
@@ -19,21 +20,45 @@ class TypeBoundariesSpec extends AnyFunSpec with Matchers {
 
   describe("NonEmptyVec") {
     it("offers none of the methods whose answer is fixed on a non-empty collection") {
-      messages(typeCheckErrors("NonEmptyVec(1).isEmpty")) should include("isEmpty is not a member of")
-      messages(typeCheckErrors("NonEmptyVec(1).nonEmpty")) should include("nonEmpty is not a member of")
+      messages(typeCheckErrors("NonEmptyVec(1).isEmpty")) should include("isEmpty is always false")
+      messages(typeCheckErrors("NonEmptyVec(1).nonEmpty")) should include("nonEmpty is always true")
       messages(typeCheckErrors("NonEmptyVec(1).headOption")) should include("headOption is not a member of")
       messages(typeCheckErrors("NonEmptyVec(1).lastOption")) should include("lastOption is not a member of")
       messages(typeCheckErrors("NonEmptyVec(1).maxOption")) should include("maxOption is not a member of")
       messages(typeCheckErrors("NonEmptyVec(1).minOption")) should include("minOption is not a member of")
       messages(typeCheckErrors("NonEmptyVec(1).maxByOption(identity)")) should include("maxByOption is not a member of")
       messages(typeCheckErrors("NonEmptyVec(1).minByOption(identity)")) should include("minByOption is not a member of")
-      messages(typeCheckErrors("NonEmptyVec(1).reduceOption(_ + _)")) should include("reduceOption is not a member of")
-      messages(typeCheckErrors("NonEmptyVec(1).reduceLeftOption(_ + _)")) should include(
-        "reduceLeftOption is not a member of"
+      messages(typeCheckErrors("NonEmptyVec(1).reduceOption(_ + _)")) should include("use reduce")
+      messages(typeCheckErrors("NonEmptyVec(1).reduceLeftOption(_ + _)")) should include("use reduceLeft")
+      messages(typeCheckErrors("NonEmptyVec(1).reduceRightOption(_ + _)")) should include("use reduceRight")
+      messages(typeCheckErrors("(NonEmptyVec(1): NonEmptyIterableOnce[Int]).isEmpty")) should include(
+        "isEmpty is always false"
       )
-      messages(typeCheckErrors("NonEmptyVec(1).reduceRightOption(_ + _)")) should include(
-        "reduceRightOption is not a member of"
-      )
+    }
+
+    it("refuses the deprecated methods every IterableOnce gets, with what to use instead") {
+      messages(typeCheckErrors("NonEmptyVec(1).toIterator")) should include("use iterator")
+      messages(typeCheckErrors("NonEmptyVec(1).toStream")) should include("use to(LazyList)")
+      messages(typeCheckErrors("NonEmptyVec(1).toIterable")) should include("use to(Iterable)")
+      messages(typeCheckErrors("NonEmptyVec(1).toTraversable")) should include("use to(Iterable)")
+      messages(
+        typeCheckErrors("NonEmptyVec(1).copyToBuffer(scala.collection.mutable.Buffer.empty[Int])")
+      ) should include("use destination ++= elements")
+      messages(typeCheckErrors("(0 /: NonEmptyVec(1))(_ + _)")) should include("use foldLeft")
+      messages(typeCheckErrors("(NonEmptyVec(1) :\\ 0)(_ + _)")) should include("use foldRight")
+    }
+
+    it("answers them as any IterableOnce does where it is taken as one: the refusal binds only to its own type") {
+      // Code that takes a plain IterableOnce calls the standard deprecated extensions, which read the elements.
+      @annotation.nowarn("cat=deprecation")
+      def answers(elements: IterableOnce[Int]): (Boolean, Option[Int]) =
+        (elements.isEmpty, elements.reduceOption(_ + _))
+      val (vectorEmpty, vectorSum) = answers(NonEmptyVec(1, 2))
+      val (setEmpty, setSum)       = answers(NonEmptySet(1, 2))
+      vectorEmpty shouldBe false
+      vectorSum shouldBe Some(3)
+      setEmpty shouldBe false
+      setSum shouldBe Some(3)
     }
 
     it("offers their exact forms (control)") {
@@ -47,12 +72,14 @@ class TypeBoundariesSpec extends AnyFunSpec with Matchers {
       messages(typeCheckErrors("val iterable: Iterable[Int] = NonEmptyVec(1)")) should include(
         "Required: Iterable[Int]"
       )
-      messages(typeCheckErrors("List(1) ++ NonEmptyVec(2)")) should include("NonEmptyVec")
+      messages(typeCheckErrors("Vector(1).endsWith(NonEmptyVec(1))")) should include("Required: Iterable[Int]")
     }
 
-    it("becomes a Vector through toVector (control)") {
+    it("becomes a Vector through toVector, and goes where an IterableOnce goes (control)") {
       typeCheckErrors("val vector: Vector[Int] = NonEmptyVec(1).toVector") shouldBe empty
-      typeCheckErrors("List(1) ++ NonEmptyVec(2).toVector") shouldBe empty
+      typeCheckErrors("Vector(1).endsWith(NonEmptyVec(1).toVector)") shouldBe empty
+      typeCheckErrors("val once: IterableOnce[Int] = NonEmptyVec(1)") shouldBe empty
+      typeCheckErrors("List(1) ++ NonEmptyVec(2)") shouldBe empty
     }
 
     it("flat-maps only to collections, and says so") {
@@ -71,20 +98,31 @@ class TypeBoundariesSpec extends AnyFunSpec with Matchers {
 
   describe("NonEmptySet") {
     it("offers none of the methods whose answer is fixed on a non-empty collection") {
-      messages(typeCheckErrors("NonEmptySet(1).isEmpty")) should include("isEmpty is not a member of")
-      messages(typeCheckErrors("NonEmptySet(1).nonEmpty")) should include("nonEmpty is not a member of")
+      messages(typeCheckErrors("NonEmptySet(1).isEmpty")) should include("isEmpty is always false")
+      messages(typeCheckErrors("NonEmptySet(1).nonEmpty")) should include("nonEmpty is always true")
       messages(typeCheckErrors("NonEmptySet(1).headOption")) should include("headOption is not a member of")
       messages(typeCheckErrors("NonEmptySet(1).lastOption")) should include("lastOption is not a member of")
       messages(typeCheckErrors("NonEmptySet(1).maxOption")) should include("maxOption is not a member of")
       messages(typeCheckErrors("NonEmptySet(1).minOption")) should include("minOption is not a member of")
       messages(typeCheckErrors("NonEmptySet(1).maxByOption(identity)")) should include("maxByOption is not a member of")
       messages(typeCheckErrors("NonEmptySet(1).minByOption(identity)")) should include("minByOption is not a member of")
-      messages(typeCheckErrors("NonEmptySet(1).reduceOption(_ + _)")) should include("reduceOption is not a member of")
-      messages(typeCheckErrors("NonEmptySet(1).reduceLeftOption(_ + _)")) should include(
-        "reduceLeftOption is not a member of"
-      )
-      messages(typeCheckErrors("NonEmptySet(1).reduceRightOption(_ + _)")) should include(
-        "reduceRightOption is not a member of"
+      messages(typeCheckErrors("NonEmptySet(1).reduceOption(_ + _)")) should include("use reduce")
+      messages(typeCheckErrors("NonEmptySet(1).reduceLeftOption(_ + _)")) should include("use reduceLeft")
+      messages(typeCheckErrors("NonEmptySet(1).reduceRightOption(_ + _)")) should include("use reduceRight")
+    }
+
+    it("refuses the deprecated methods every IterableOnce gets, with what to use instead") {
+      messages(typeCheckErrors("NonEmptySet(1).toIterator")) should include("use iterator")
+      messages(typeCheckErrors("NonEmptySet(1).toStream")) should include("use to(LazyList)")
+      messages(typeCheckErrors("NonEmptySet(1).toIterable")) should include("use to(Iterable)")
+      messages(typeCheckErrors("NonEmptySet(1).toTraversable")) should include("use to(Iterable)")
+      messages(
+        typeCheckErrors("NonEmptySet(1).copyToBuffer(scala.collection.mutable.Buffer.empty[Int])")
+      ) should include("use destination ++= elements")
+      messages(typeCheckErrors("(0 /: NonEmptySet(1))(_ + _)")) should include("use foldLeft")
+      messages(typeCheckErrors("(NonEmptySet(1) :\\ 0)(_ + _)")) should include("use foldRight")
+      messages(typeCheckErrors("NonEmptySet(1).sameElements(List(1))")) should include(
+        "sameElements is deprecated on a Set"
       )
     }
 
@@ -99,10 +137,14 @@ class TypeBoundariesSpec extends AnyFunSpec with Matchers {
       messages(typeCheckErrors("val iterable: Iterable[Int] = NonEmptySet(1)")) should include(
         "Required: Iterable[Int]"
       )
+      messages(typeCheckErrors("Set(1).union(NonEmptySet(1))")) should include("Required: scala.collection.Set[Int]")
     }
 
-    it("becomes a Set through toSet (control)") {
+    it("becomes a Set through toSet, and goes where an IterableOnce goes (control)") {
       typeCheckErrors("val set: Set[Int] = NonEmptySet(1).toSet") shouldBe empty
+      typeCheckErrors("Set(1).union(NonEmptySet(1).toSet)") shouldBe empty
+      typeCheckErrors("val once: IterableOnce[Int] = NonEmptySet(1)") shouldBe empty
+      typeCheckErrors("Set(1) ++ NonEmptySet(2)") shouldBe empty
     }
 
     it("flat-maps only to collections, and says so") {

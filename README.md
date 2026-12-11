@@ -91,15 +91,26 @@ indexing the sorted vector.
 
 Methods whose answer is fixed on a non-empty collection are not offered, so calling one is a compile error:
 `isEmpty`, `nonEmpty`, `headOption`, `lastOption`, `maxOption`, `minOption`, `maxByOption`, `minByOption`,
-`reduceOption`, `reduceLeftOption`, `reduceRightOption`. Use `head`, `max`, `reduce` and the rest instead.
+`reduceOption`, `reduceLeftOption`, `reduceRightOption`. Use `head`, `max`, `reduce` and the rest instead. Neither
+are the standard library's deprecated methods: those an `IterableOnce` would get, such as `toIterator`, `toStream` or
+`/:`, report what to use instead.
 
-### Not a Vector
+### Not a Vector, but an IterableOnce
 
-Both types are final classes around a `Vector` and a `Set`. They extend no collection trait, so they are not subtypes
-of `Vector`, `Set`, `Seq` or `Iterable`, and there is no implicit conversion to them: pass `numbers.toVector` to a
-method that takes a `Vector`, which hands over the wrapped vector itself, no copy. The standard collection traits
-would bring back the methods these types leave out, and their final operators, such as `:+` and `++`, would return
-the plain collection.
+Both types are final classes around a `Vector` and a `Set`, and an `IterableOnce`: they go wherever the standard
+library takes one.
+
+```scala
+Vector(0).flatMap(_ => numbers)     // Vector[Int]
+List(numbers, numbers).flatten      // List[Int]
+Vector(0) ++ numbers                // Vector[Int]
+numbers ++ NonEmptyVec(4, 5)        // NonEmptyVec[Int]
+```
+
+They are not subtypes of `Vector`, `Set`, `Seq` or `Iterable`, and there is no implicit conversion to them: pass
+`numbers.toVector` to a method that takes a `Vector`, which hands over the wrapped vector itself, no copy. Those
+traits would bring back the methods these types leave out, and their final operators, such as `:+` and `++`, would
+return the plain collection.
 
 ```scala
 def describe(values: Vector[Int]): String = values.mkString(", ")
@@ -108,9 +119,12 @@ describe(numbers)          // does not compile
 describe(numbers.toVector) // fine
 ```
 
-Their one common parent is `NonEmptyCollection[A]`, a marker with no methods. It names "either non-empty collection"
-where both are accepted: the result of `flatMap`'s function, the argument of `zip`, and the rows that `flatten` and
-`transpose` read, which may be vectors, sets or both. Only these two types extend it.
+Their common parent is `NonEmptyIterableOnce[A]`, which adds nothing to `IterableOnce` but refusals. It names
+"either non-empty collection" where a non-empty argument gives a non-empty result: the result of `flatMap`'s
+function, the argument of `zip`, and the rows that `flatten` and `transpose` read, which may be vectors, sets or both.
+Only these two types extend it. The `IterableOnce` companion offers every `IterableOnce` deprecated extension methods,
+`isEmpty` among them: `NonEmptyIterableOnce` refuses each of those these types do not define, at compile time. Code
+that takes a plain `IterableOnce` still gets them, and they answer as for any collection.
 
 A `NonEmptySet` behaves as a set built by `Set(...)`, whatever it was built from: `parse` and `unsafeFrom` rebuild a
 sorted set, a list set or a map's key set into one. Its equality, hashing and membership use the elements' own `==`

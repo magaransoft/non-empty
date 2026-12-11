@@ -26,10 +26,21 @@ object ApiSurface {
   /** Stands for the element type when a standard collection is read: `publicMethods[Vector[ApiSurface.Element]]`. */
   sealed trait Element
 
-  /** The public, non-deprecated methods of `T`, other than those it inherits from `Any`, `AnyRef` and `Matchable`
-    * unchanged. Overrides of `equals`, `hashCode` and `toString` are listed.
+  /** The public, non-deprecated methods of `T` a caller can use, other than those it inherits from `Any`, `AnyRef` and
+    * `Matchable` unchanged. Overrides of `equals`, `hashCode` and `toString` are listed. An `inline` method is not: in
+    * this library, one only refuses a call at compile time ([[refusedMethods]]).
     */
   inline def publicMethods[T]: Set[String] = ${ publicMethodsImpl[T] }
+
+  /** The public `inline` methods of `T`: in this library, the members that refuse a call at compile time, with what to
+    * use instead, so that the extension methods of the same name a standard companion offers cannot be reached.
+    */
+  inline def refusedMethods[T]: Set[String] = ${ refusedMethodsImpl[T] }
+
+  /** The names of every public method of `T`, deprecated and `inline` ones included, other than those it inherits from
+    * `Any`, `AnyRef` and `Matchable`: what a call on a `T` finds as a member, before any extension method.
+    */
+  inline def memberNames[T]: Set[String] = ${ memberNamesImpl[T] }
 
   /** The public extension methods declared in the object whose singleton type is `T`: what a consumer can call. */
   inline def extensionMethods[T]: Set[String] = ${ extensionMethodsImpl[T] }
@@ -51,10 +62,31 @@ object ApiSurface {
     val entries = owner.typeSymbol.methodMembers
       .filter { method =>
         isPublic(method) && !inheritedOwners.contains(method.owner) && !method.isClassConstructor &&
-        !method.hasAnnotation(deprecated)
+        !method.hasAnnotation(deprecated) && !method.flags.is(Flags.Inline)
       }
       .map(method => entry(method.name, owner.memberType(method), dropReceiver = false))
     Expr(entries.toSet)
+  }
+
+  private def refusedMethodsImpl[T: Type](using Quotes): Expr[Set[String]] = {
+    import quotes.reflect.*
+    val owner = TypeRepr.of[T]
+    val entries = owner.typeSymbol.methodMembers
+      .filter(method => isPublic(method) && method.flags.is(Flags.Inline))
+      .map(method => entry(method.name, owner.memberType(method), dropReceiver = false))
+    Expr(entries.toSet)
+  }
+
+  private def memberNamesImpl[T: Type](using Quotes): Expr[Set[String]] = {
+    import quotes.reflect.*
+    val inheritedOwners = Set(defn.AnyClass, defn.ObjectClass, TypeRepr.of[Matchable].typeSymbol)
+    val names = TypeRepr
+      .of[T]
+      .typeSymbol
+      .methodMembers
+      .filter(method => isPublic(method) && !inheritedOwners.contains(method.owner) && !method.isClassConstructor)
+      .map(_.name)
+    Expr(names.toSet)
   }
 
   private def extensionMethodsImpl[T: Type](using Quotes): Expr[Set[String]] = {

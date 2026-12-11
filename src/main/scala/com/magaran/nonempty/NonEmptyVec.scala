@@ -20,7 +20,7 @@ import scala.reflect.ClassTag
   * a method that takes one of those receives `.toVector`, which is the wrapped vector itself, no copy. There is no
   * implicit conversion. The standard traits would bring the methods this type leaves out, and fix the result type of
   * operators such as `:+` and `++`, which are final there, to a plain collection. Its one parent is the marker class
-  * [[NonEmptyCollection]], which brings no method.
+  * [[NonEmptyIterableOnce]], which brings no method.
   *
   * Every public `Vector` method is a member of the same name, with the most precise result type the non-emptiness
   * allows. One that provably keeps an element returns a `NonEmptyVec` (`map`, `distinct`, `sortBy`, `appended`, ...);
@@ -31,7 +31,7 @@ import scala.reflect.ClassTag
   * `reduceLeftOption`, `reduceRightOption`. Deprecated `Vector` methods are not offered either.
   */
 @SerialVersionUID(1L)
-final class NonEmptyVec[+A] private (private[nonempty] val vector: Vector[A]) extends NonEmptyCollection[A] {
+final class NonEmptyVec[+A] private (private[nonempty] val vector: Vector[A]) extends NonEmptyIterableOnce[A] {
 
   private[nonempty] def elements: Iterable[A] = vector
 
@@ -80,7 +80,7 @@ final class NonEmptyVec[+A] private (private[nonempty] val vector: Vector[A]) ex
   infix def lazyZip[B](that: Iterable[B]): LazyZip2[A, B, Vector[A @uncheckedVariance]] =
     vector.lazyZip(that).asInstanceOf[LazyZip2[A, B, Vector[A]]]
 
-  def stepper[S <: Stepper[?]](using shape: StepperShape[A, S]): S & Stepper.EfficientSplit = vector.stepper
+  override def stepper[S <: Stepper[?]](using shape: StepperShape[A, S]): S & Stepper.EfficientSplit = vector.stepper
 
   // Element access and size
 
@@ -89,7 +89,7 @@ final class NonEmptyVec[+A] private (private[nonempty] val vector: Vector[A]) ex
   def last: A                                     = vector.last
   def length: Int                                 = vector.length
   def size: Int                                   = vector.size
-  def knownSize: Int                              = vector.knownSize
+  override def knownSize: Int                     = vector.knownSize
   infix def lengthCompare(length: Int): Int       = vector.lengthCompare(length)
   infix def lengthCompare(that: Iterable[?]): Int = vector.lengthCompare(that)
   def lengthIs: SizeCompareOps                    = vector.lengthIs
@@ -135,8 +135,8 @@ final class NonEmptyVec[+A] private (private[nonempty] val vector: Vector[A]) ex
   /** Each element to a non-empty vector or set, concatenated in order: never empty. Their element type may be narrower
     * than the result's, as `Vector#flatMap` allows.
     */
-  @targetName("flatMapNonEmptyCollection")
-  infix def flatMap[B](function: A => NonEmptyCollection[B]): NonEmptyVec[B] =
+  @targetName("flatMapNonEmptyIterableOnce")
+  infix def flatMap[B](function: A => NonEmptyIterableOnce[B]): NonEmptyVec[B] =
     new NonEmptyVec(vector.flatMap(element => function(element).elements))
 
   // `Vector#flatMap` takes a function to `IterableOnce`, so Scala converts an array or a string the function returns,
@@ -167,7 +167,7 @@ final class NonEmptyVec[+A] private (private[nonempty] val vector: Vector[A]) ex
   def zipWithIndex: NonEmptyVec[(A, Int)]                         = new NonEmptyVec(vector.zipWithIndex)
 
   /** Pairs up to the shorter side, a non-empty vector or set, which has an element too: never empty. */
-  infix def zip[B](that: NonEmptyCollection[B]): NonEmptyVec[(A, B)] = new NonEmptyVec(vector.zip(that.elements))
+  infix def zip[B](that: NonEmptyIterableOnce[B]): NonEmptyVec[(A, B)] = new NonEmptyVec(vector.zip(that.elements))
 
   /** Pairs up to the shorter side, which may be empty. */
   infix def zip[B](that: IterableOnce[B]): Vector[(A, B)] = vector.zip(that)
@@ -388,9 +388,9 @@ object NonEmptyVec {
   // companion. The class declares no member of either name, which would hide them.
 
   // A vector of non-empty collections keeps both levels non-empty. The inner collections may be vectors, sets or both,
-  // of different element types: a set of a narrower type is a `NonEmptyCollection` of the wider one, as
+  // of different element types: a set of a narrower type is a `NonEmptyIterableOnce` of the wider one, as
   // `Vector#flatten` reads any inner collection as an `IterableOnce[B]`.
-  extension [B](nested: NonEmptyVec[NonEmptyCollection[B]]) {
+  extension [B](nested: NonEmptyVec[NonEmptyIterableOnce[B]]) {
 
     /** Every inner collection's elements, in order: never empty, since each inner collection has one. Takes the
       * element type, as `Vector#flatten` does.
@@ -432,8 +432,8 @@ object NonEmptyVec {
     // The standard view's own `flatMap`, so the only overload that keeps the JVM name.
     infix def flatMap[B](function: A => IterableOnce[B]): Vector[B] = vector.withFilter(predicate).flatMap(function)
 
-    @targetName("flatMapNonEmptyCollection")
-    infix def flatMap[B](function: A => NonEmptyCollection[B]): Vector[B] =
+    @targetName("flatMapNonEmptyIterableOnce")
+    infix def flatMap[B](function: A => NonEmptyIterableOnce[B]): Vector[B] =
       vector.withFilter(predicate).flatMap(element => function(element).elements)
 
     @targetName("flatMapArrayOrCollection")

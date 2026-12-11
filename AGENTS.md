@@ -18,12 +18,13 @@ pre-1.0. Coordinates `com.magaran:non-empty_3`, pkg `com.magaran.nonempty`.
 ## Map
 
 - `src/main/scala/com/magaran/nonempty/` — `NonEmptyVec.scala`, `NonEmptySet.scala`: final class (every member,
-  parent = marker only) + companion (constructors, `CanEqual`, `flatten` / `transpose` extensions, `WithFilter`).
-  `NonEmptyCollection.scala`: marker abstract class over both (no public member; one signature takes either kind).
+  parent = `NonEmptyIterableOnce` only) + companion (constructors, `CanEqual`, `flatten` / `transpose` extensions,
+  `WithFilter`). `NonEmptyIterableOnce.scala`: abstract class over both, `IterableOnce` (std takes ours) + `inline`
+  refusals of std's deprecated `IterableOnce` extensions (`isEmpty`, ...); one signature takes either kind.
 - `src/test/scala/com/magaran/nonempty/` — `NonEmptyVecSpec` / `NonEmptySetSpec` (behavior vs std, result types
   ascribed, un-ascribed `val`s checked by assignment, serialization round trip); `ApiCompletenessSpec` + `ApiSurface`
-  macro (std API vs members + companion extensions, exclusions w/ reasons); `TypeBoundariesSpec` (removed methods, no
-  conversion, `flatMap` to non-collection: message pins + controls).
+  macro (std API vs members + companion extensions, exclusions w/ reasons, refusals); `TypeBoundariesSpec` (removed +
+  refused methods, no conversion, `flatMap` to non-collection: message pins + controls).
 - `consumer-check/` — unpublished sbt project: app-shaped usage, compiled as main under full app scalac set.
 
 ## Gate

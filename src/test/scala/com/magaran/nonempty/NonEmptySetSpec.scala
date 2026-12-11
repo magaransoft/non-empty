@@ -507,6 +507,20 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       itemsTyped.map(_.toSet).toSet shouldBe Set(Set[Item](Pen("blue"), Sheet(4)))
     }
 
+    it("goes where the standard library takes an IterableOnce, and is taken where this type takes one") {
+      val others: NonEmptySet[Int] = NonEmptySet(7, 8)
+      Set(1).flatMap(_ => others) shouldBe Set(7, 8)
+      List(others, others).flatten shouldBe List(7, 8, 7, 8)
+      (Set(0) ++ others) shouldBe Set(0, 7, 8)
+      Set.from(others) shouldBe Set(7, 8)
+      (for { number <- Set(1, 2); other <- others } yield number * other) shouldBe Set(7, 8, 14, 16)
+      val joined                        = numbers ++ others
+      val joinedTyped: NonEmptySet[Int] = joined
+      joinedTyped.toSet shouldBe set ++ Set(7, 8)
+      val removed: Set[Int] = numbers -- NonEmptySet(1, 2)
+      removed shouldBe Set(3)
+    }
+
     it("zips with a non-empty collection into a non-empty set, with others into a Set") {
       val withSet: NonEmptySet[(Int, String)] = NonEmptySet(1).zip(NonEmptySet("a"))
       withSet.toSet shouldBe Set((1, "a"))

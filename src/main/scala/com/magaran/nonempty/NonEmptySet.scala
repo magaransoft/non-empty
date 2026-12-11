@@ -10,6 +10,7 @@ import scala.collection.LazyZip2
 import scala.collection.Stepper
 import scala.collection.StepperShape
 import scala.collection.View
+import scala.compiletime.error
 import scala.reflect.ClassTag
 
 /** An immutable `Set` that holds at least one element.
@@ -23,7 +24,7 @@ import scala.reflect.ClassTag
   * takes one of those receives `.toSet`, which is the wrapped set itself. There is no implicit conversion. Invariant,
   * like `Set`. The standard traits would bring the methods this type leaves out, and fix the result type of operators
   * such as `+` and `++`, which are final there, to a plain `Set`. Its one parent is the marker class
-  * [[NonEmptyCollection]], which brings no method.
+  * [[NonEmptyIterableOnce]], which brings no method.
   *
   * Every public `Set` method is a member of the same name, with the most precise result type the non-emptiness allows.
   * One that provably keeps an element returns a `NonEmptySet` (`map`, `incl`, `union`, ...); one that can remove every
@@ -34,7 +35,7 @@ import scala.reflect.ClassTag
   * methods are not offered either.
   */
 @SerialVersionUID(1L)
-final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends NonEmptyCollection[A] {
+final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends NonEmptyIterableOnce[A] {
 
   private[nonempty] def elements: Iterable[A] = set
 
@@ -84,7 +85,7 @@ final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends N
   infix def lazyZip[B](that: Iterable[B]): LazyZip2[A, B, Set[A]] =
     set.lazyZip(that).asInstanceOf[LazyZip2[A, B, Set[A]]]
 
-  def stepper[S <: Stepper[?]](using shape: StepperShape[A, S]): S = set.stepper
+  override def stepper[S <: Stepper[?]](using shape: StepperShape[A, S]): S = set.stepper
 
   // Membership and size
 
@@ -94,7 +95,7 @@ final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends N
   def head: A                                                = set.head
   def last: A                                                = set.last
   def size: Int                                              = set.size
-  def knownSize: Int                                         = set.knownSize
+  override def knownSize: Int                                = set.knownSize
   infix def sizeCompare(otherSize: Int): Int                 = set.sizeCompare(otherSize)
   infix def sizeCompare(that: Iterable[?]): Int              = set.sizeCompare(that)
   def sizeIs: SizeCompareOps                                 = set.sizeIs
@@ -143,8 +144,8 @@ final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends N
   /** Each element to a non-empty set or vector, united: never empty. Their element type may be narrower than the
     * result's, as `Set#flatMap` allows.
     */
-  @targetName("flatMapNonEmptyCollection")
-  infix def flatMap[B](function: A => NonEmptyCollection[B]): NonEmptySet[B] =
+  @targetName("flatMapNonEmptyIterableOnce")
+  infix def flatMap[B](function: A => NonEmptyIterableOnce[B]): NonEmptySet[B] =
     new NonEmptySet(set.flatMap(element => function(element).elements))
 
   // `Set#flatMap` takes a function to `IterableOnce`, so Scala converts an array or a string the function returns,
@@ -165,7 +166,7 @@ final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends N
   def zipWithIndex: NonEmptySet[(A, Int)]                              = new NonEmptySet(set.zipWithIndex)
 
   /** Pairs up to the shorter side, a non-empty set or vector, which has an element too: never empty. */
-  infix def zip[B](that: NonEmptyCollection[B]): NonEmptySet[(A, B)] = new NonEmptySet(set.zip(that.elements))
+  infix def zip[B](that: NonEmptyIterableOnce[B]): NonEmptySet[(A, B)] = new NonEmptySet(set.zip(that.elements))
 
   /** Pairs up to the shorter side, which may be empty. */
   infix def zip[B](that: IterableOnce[B]): Set[(A, B)] = set.zip(that)
@@ -289,6 +290,12 @@ final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends N
 
   infix def andThen[C](function: Boolean => C): A => C = set.andThen(function)
   infix def compose[S](function: S => A): S => Boolean = set.compose(function)
+
+  // Refused, as `NonEmptyIterableOnce` refuses the rest: `Set` has no `sameElements` member, only the deprecated
+  // extension every `IterableOnce` gets, which this member comes before.
+
+  infix inline def sameElements[B >: A](that: IterableOnce[B]): Nothing =
+    error("sameElements is deprecated on a Set in the standard library: compare with ==, or through toSet")
 }
 
 object NonEmptySet {
@@ -341,9 +348,9 @@ object NonEmptySet {
 
   // A set of non-empty collections keeps both levels non-empty. The inner collections may be sets, vectors or both, of
   // different element types. The outer wildcard is for the set's own invariance: a set of a `NonEmptySet[Pen]` and a
-  // `NonEmptySet[Sheet]` holds rows of a bounded wildcard type, each a `NonEmptyCollection` of their supertype, as
+  // `NonEmptySet[Sheet]` holds rows of a bounded wildcard type, each a `NonEmptyIterableOnce` of their supertype, as
   // `Set#flatten` reads any row as an `IterableOnce[B]`.
-  extension [B](nested: NonEmptySet[? <: NonEmptyCollection[B]]) {
+  extension [B](nested: NonEmptySet[? <: NonEmptyIterableOnce[B]]) {
 
     /** Every inner collection's elements, united: never empty, since each inner collection has one. Takes the element
       * type, as `Set#flatten` does, which invariant inner sets would not otherwise let widen.
@@ -385,8 +392,8 @@ object NonEmptySet {
     // The standard view's own `flatMap`, so the only overload that keeps the JVM name.
     infix def flatMap[B](function: A => IterableOnce[B]): Set[B] = set.withFilter(predicate).flatMap(function)
 
-    @targetName("flatMapNonEmptyCollection")
-    infix def flatMap[B](function: A => NonEmptyCollection[B]): Set[B] =
+    @targetName("flatMapNonEmptyIterableOnce")
+    infix def flatMap[B](function: A => NonEmptyIterableOnce[B]): Set[B] =
       set.withFilter(predicate).flatMap(element => function(element).elements)
 
     @targetName("flatMapArrayOrCollection")
