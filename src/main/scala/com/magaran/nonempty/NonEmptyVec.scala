@@ -141,16 +141,18 @@ final class NonEmptyVec[+A] private (private[nonempty] val vector: Vector[A]) ex
   infix def flatMap[B](function: A => NonEmptySet[? <: B]): NonEmptyVec[B] =
     new NonEmptyVec(vector.flatMap[B](element => function(element).set))
 
-  // `Vector#flatMap` takes a function to `IterableOnce`, so Scala converts an array or a string the function returns.
-  // An overloaded method converts no function result, so these two take them as `Vector#flatMap`'s conversion does.
+  // `Vector#flatMap` takes a function to `IterableOnce`, so Scala converts an array or a string the function returns,
+  // branch by branch. An overloaded method converts no function result, so these two take them as `Vector#flatMap`'s
+  // conversion does: an array, alone or on some branches beside collections on others, and a string, at `Char` or a
+  // wider element type.
 
-  @targetName("flatMapArray")
-  infix def flatMap[B](function: A => Array[B]): Vector[B] =
-    vector.flatMap(element => ArraySeq.unsafeWrapArray(function(element)))
+  @targetName("flatMapArrayOrCollection")
+  infix def flatMap[B](function: A => Array[? <: B] | IterableOnce[B]): Vector[B] =
+    vector.flatMap[B](element => NonEmptyVec.collectionOf(function(element)))
 
   @targetName("flatMapString")
-  infix def flatMap(function: A => String): Vector[Char] =
-    vector.flatMap(element => new WrappedString(function(element)))
+  infix def flatMap[B >: Char](function: A => String): Vector[B] =
+    vector.flatMap[B](element => new WrappedString(function(element)))
 
   infix def collect[B](partialFunction: PartialFunction[A, B]): Vector[B] = vector.collect(partialFunction)
 
@@ -376,6 +378,14 @@ object NonEmptyVec {
   /** `vector` as a non-empty vector, unchecked: for this library's own code, where non-emptiness is already proven. */
   private[nonempty] def assumeNonEmpty[A](vector: Vector[A]): NonEmptyVec[A] = new NonEmptyVec(vector)
 
+  /** A `flatMap` function's result as the collection the standard `flatMap` takes: an array wrapped without a copy, as
+    * the standard conversion wraps it, any other collection as it is. Shared by both types and their `WithFilter`s.
+    */
+  private[nonempty] def collectionOf[B](result: Array[? <: B] | IterableOnce[B]): IterableOnce[B] = result match {
+    case array: Array[? <: B]      => ArraySeq.unsafeWrapArray(array)
+    case elements: IterableOnce[B] => elements
+  }
+
   given nonEmptyVecCanEqual[A, B](using CanEqual[A, B]): CanEqual[NonEmptyVec[A], NonEmptyVec[B]] = CanEqual.derived
 
   // `flatten` and `transpose` depend on the element type, which a member cannot specialize on: overloads that differ
@@ -420,8 +430,9 @@ object NonEmptyVec {
   /** What a guard in a `for` comprehension yields: a standard `WithFilter` over `Vector`, so it goes where the
     * standard view goes and serializes as it does, with `flatMap` also taking a function to a non-empty vector or set,
     * as `NonEmptyVec#flatMap` does, so a non-empty generator can follow the guard. A guard can drop every element, so
-    * every result is a plain `Vector`. An array or string generator works as on a `Vector`: overloads of their own,
-    * since an overloaded method applies no conversion to the function's result.
+    * every result is a plain `Vector`. An array or string generator, or one that is an array on some branches, works
+    * as on a `Vector`: overloads of their own, since an overloaded method applies no conversion to the function's
+    * result.
     */
   @SerialVersionUID(1L)
   final class WithFilter[+A] private[NonEmptyVec] (vector: Vector[A], predicate: A => Boolean)
@@ -440,13 +451,13 @@ object NonEmptyVec {
     infix def flatMap[B](function: A => NonEmptySet[? <: B]): Vector[B] =
       vector.withFilter(predicate).flatMap[B](element => function(element).set)
 
-    @targetName("flatMapArray")
-    infix def flatMap[B](function: A => Array[B]): Vector[B] =
-      vector.withFilter(predicate).flatMap(element => ArraySeq.unsafeWrapArray(function(element)))
+    @targetName("flatMapArrayOrCollection")
+    infix def flatMap[B](function: A => Array[? <: B] | IterableOnce[B]): Vector[B] =
+      vector.withFilter(predicate).flatMap[B](element => collectionOf(function(element)))
 
     @targetName("flatMapString")
-    infix def flatMap(function: A => String): Vector[Char] =
-      vector.withFilter(predicate).flatMap(element => new WrappedString(function(element)))
+    infix def flatMap[B >: Char](function: A => String): Vector[B] =
+      vector.withFilter(predicate).flatMap[B](element => new WrappedString(function(element)))
 
     infix def foreach[U](function: A => U): Unit = vector.withFilter(predicate).foreach(function)
 

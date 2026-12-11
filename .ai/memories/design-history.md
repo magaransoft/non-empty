@@ -136,3 +136,11 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   `nested.set.map(_.set)` merged them → columns `{1}`, `{2}`; Jhin expected `{1, 2}`. Moot after `Set(...)` fix:
   outer rebuilt → equal rows = 1 row → `{1}`, `{2}` = `Set(Set(1, 2), Set(2, 1)).transpose`. Owner: pin scenario vs
   `Set(...)` + Jhin's `transpose[B](using _.set)` (same result, no intermediate set of sets hashing every row).
+- P2 (`flatMap` to strings / arrays vs std): string overload fixed `Char` → `flatMap[Char](w => w)` + `val x:
+  Set[AnyVal] = words.flatMap(w => w)` (guarded too) failed; `Array[B]` invariant → `flatMap[AnyVal](_ => ints)` failed
+  (both types); mixed branches `n => if (...) Array(n) else List.empty[Int]` → "None of the overloaded alternatives"
+  (std converts each branch: single signature). Owner: `[B >: Char]` string overload; `Array[B]` overload → union
+  `A => Array[? <: B] | IterableOnce[B]` (`@targetName("flatMapArrayOrCollection")`), `IterableOnce` overload kept
+  (std signature, JVM name, `WithFilter` override; more specific → plain collections pick it). Probed under app options
+  w/ `-Werror`. Out of scope: guarded generator that is itself `if (...) Array(n) else List(n)` → std fails too (union
+  has no `map`). Gate: `ApiSurface.normalize` + `OrType` → `scala.Array[_] | scala.collection.IterableOnce[_]`.

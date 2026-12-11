@@ -1,7 +1,6 @@
 package com.magaran.nonempty
 
 import scala.annotation.targetName
-import scala.collection.immutable.ArraySeq
 import scala.collection.immutable.HashSet
 import scala.collection.immutable.WrappedString
 import scala.collection.mutable
@@ -150,16 +149,18 @@ final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends S
   infix def flatMap[B](function: A => NonEmptyVec[B]): NonEmptySet[B] =
     new NonEmptySet(set.flatMap(element => function(element).vector))
 
-  // `Set#flatMap` takes a function to `IterableOnce`, so Scala converts an array or a string the function returns. An
-  // overloaded method converts no function result, so these two take them as `Set#flatMap`'s conversion does.
+  // `Set#flatMap` takes a function to `IterableOnce`, so Scala converts an array or a string the function returns,
+  // branch by branch. An overloaded method converts no function result, so these two take them as `Set#flatMap`'s
+  // conversion does: an array, alone or on some branches beside collections on others, and a string, at `Char` or a
+  // wider element type.
 
-  @targetName("flatMapArray")
-  infix def flatMap[B](function: A => Array[B]): Set[B] =
-    set.flatMap(element => ArraySeq.unsafeWrapArray(function(element)))
+  @targetName("flatMapArrayOrCollection")
+  infix def flatMap[B](function: A => Array[? <: B] | IterableOnce[B]): Set[B] =
+    set.flatMap[B](element => NonEmptyVec.collectionOf(function(element)))
 
   @targetName("flatMapString")
-  infix def flatMap(function: A => String): Set[Char] =
-    set.flatMap(element => new WrappedString(function(element)))
+  infix def flatMap[B >: Char](function: A => String): Set[B] =
+    set.flatMap[B](element => new WrappedString(function(element)))
 
   infix def collect[B](partialFunction: PartialFunction[A, B]): Set[B] = set.collect(partialFunction)
   infix def tapEach[U](function: A => U): NonEmptySet[A]               = new NonEmptySet(set.tapEach(function))
@@ -383,8 +384,8 @@ object NonEmptySet {
   /** What a guard in a `for` comprehension yields: a standard `WithFilter` over `Set`, so it goes where the standard
     * view goes and serializes as it does, with `flatMap` also taking a function to a non-empty set or vector, as
     * `NonEmptySet#flatMap` does, so a non-empty generator can follow the guard. A guard can drop every element, so
-    * every result is a plain `Set`. An array or string generator works as on a `Set`: overloads of their own, since an
-    * overloaded method applies no conversion to the function's result.
+    * every result is a plain `Set`. An array or string generator, or one that is an array on some branches, works as
+    * on a `Set`: overloads of their own, since an overloaded method applies no conversion to the function's result.
     */
   @SerialVersionUID(1L)
   final class WithFilter[A] private[NonEmptySet] (set: Set[A], predicate: A => Boolean)
@@ -403,13 +404,13 @@ object NonEmptySet {
     infix def flatMap[B](function: A => NonEmptyVec[B]): Set[B] =
       set.withFilter(predicate).flatMap(element => function(element).vector)
 
-    @targetName("flatMapArray")
-    infix def flatMap[B](function: A => Array[B]): Set[B] =
-      set.withFilter(predicate).flatMap(element => ArraySeq.unsafeWrapArray(function(element)))
+    @targetName("flatMapArrayOrCollection")
+    infix def flatMap[B](function: A => Array[? <: B] | IterableOnce[B]): Set[B] =
+      set.withFilter(predicate).flatMap[B](element => NonEmptyVec.collectionOf(function(element)))
 
     @targetName("flatMapString")
-    infix def flatMap(function: A => String): Set[Char] =
-      set.withFilter(predicate).flatMap(element => new WrappedString(function(element)))
+    infix def flatMap[B >: Char](function: A => String): Set[B] =
+      set.withFilter(predicate).flatMap[B](element => new WrappedString(function(element)))
 
     infix def foreach[U](function: A => U): Unit = set.withFilter(predicate).foreach(function)
 

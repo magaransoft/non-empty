@@ -7,6 +7,8 @@ import scala.quoted.*
   *
   *   - a type is its constructor, aliases resolved, followed by its type arguments, each normalized the same way:
   *     `A => Boolean` is `scala.Function1[_,scala.Boolean]`, `Iterable[?]` is `scala.collection.Iterable[_]`;
+  *   - a union is its members, normalized, in order: `Array[? <: B] | IterableOnce[B]` is
+  *     `scala.Array[_] | scala.collection.IterableOnce[_]`;
   *   - a type parameter, a wildcard, and the [[ApiSurface.Element]] marker a standard collection is read at, are `_`;
   *   - `using` and `implicit` clauses are left out, and so is an extension method's receiver clause.
   *
@@ -116,6 +118,7 @@ object ApiSurface {
     parameterType.dealias match {
       case AnnotatedType(underlying, _) => normalize(underlying)
       case ByNameType(underlying)       => "=> " + normalize(underlying)
+      case OrType(left, right)          => normalize(left) + " | " + normalize(right)
       case AppliedType(constructor, arguments) =>
         normalize(constructor) + arguments.map(normalize).mkString("[", ",", "]")
       case _: TypeBounds                         => "_"

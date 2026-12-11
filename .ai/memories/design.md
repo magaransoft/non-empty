@@ -80,11 +80,14 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
 - Members → overloads on a lambda's result type resolve w/o expected type: `A` fixed by class → lambda pre-typed
   (un-ascribed `val x = nev.flatMap(...)`, 2-generator `for`). Same erasure → `@targetName`.
 - `flatMap` overloads: `A => IterableOnce[B]` → plain; `A => NonEmptyVec[B]` + `A => NonEmptySet[? <: B]` → non-empty;
-  `A => Array[B]` + `A => String` → plain. Wildcard on invariant `NonEmptySet` inner → widens by expected type
-  (`val all: NonEmptySet[Animal] = nes.flatMap(_ => dogs)`), explicit `flatMap[B]` = std's form. `Array` / `String`
-  overloads needed: overloaded method → Scala converts no lambda result (std's single `IterableOnce` signature does).
-  Wrap w/o copy (`ArraySeq.unsafeWrapArray`, `new WrappedString`), never rely on implicit conversion. Non-collection
-  → "None of the overloaded alternatives of method flatMap" (pinned).
+  `A => Array[? <: B] | IterableOnce[B]` + `[B >: Char](A => String)` → plain. Wildcard on invariant `NonEmptySet`
+  inner / `Array` → widens by expected type (`val all: NonEmptySet[Animal] = nes.flatMap(_ => dogs)`) + explicit
+  `flatMap[AnyVal](_ => ints)`; explicit `flatMap[B]` = std's form. `B >: Char` → `flatMap[Char]` + `Set[AnyVal]`
+  expected. Union + `String` overloads needed: overloaded method → Scala converts no lambda result (std's single
+  `IterableOnce` signature converts branch by branch). Union = arrays alone + mixed branches (`if (c) Array(n) else
+  Nil`); plain collection → `IterableOnce` overload (more specific). `NonEmptyVec.collectionOf` (`private[nonempty]`,
+  shared both types + `WithFilter`s) matches union → wrap w/o copy (`ArraySeq.unsafeWrapArray`, `new WrappedString`),
+  never rely on implicit conversion. Non-collection → "None of the overloaded alternatives of method flatMap" (pinned).
 - `flatten` / `transpose` = ONLY extensions in lib, in companion: result depends on element type; member overloads
   differing only in a context param → "Ambiguous overload" (probed: `using` + `implicit` alike). Class declares NO
   member of either name (would hide them). Nested receivers (`NonEmptyX[NonEmptyVec[B]]`,
@@ -103,8 +106,8 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
 - `for ... yield` keeps non-empty type (members `map` / `flatMap`). Guard → `withFilter` → own
   `NonEmptyVec.WithFilter[+A]` / `NonEmptySet.WithFilter[A]` EXTENDS std `scala.collection.WithFilter[A, Vector |
   Set]` (std type + `Serializable`, `@SerialVersionUID(1L)`; PR #2 review) → plain results. Its `flatMap`: std's
-  `IterableOnce` one keeps JVM name `flatMap`; non-empty inner (either kind) + `Array` / `String` overloads
-  `@targetName`. Same one allocation per guard as std.
+  `IterableOnce` one keeps JVM name `flatMap`; non-empty inner (either kind) + `Array`-or-collection union + `String`
+  overloads `@targetName`. Same one allocation per guard as std.
 - Specs assert result types on un-ascribed `val`s too (`val x = ...; val typed: T = x`): ascribed-only specs hid an
   overload ambiguity once.
 - Context params = `using` clauses (std: `implicit`). Explicit arg w/o `using` → std warns (3.9, err under app
@@ -117,12 +120,13 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
 `ApiSurface` macro reads `Vector[Element]` / `Set[Element]` public non-deprecated methods vs `NonEmptyX[Element]`
 public members + companion PUBLIC extensions, as `name(param types)(...)`: constructor + normalized type args (aliases
 dealiased → `ImpureFunction1` = `scala.Function1`; `A => Boolean` = `scala.Function1[_,scala.Boolean]`), type params +
-wildcards + `Element` marker = `_`, using / implicit + receiver clauses dropped. One entry per overload, arity AND type
-args (`flatMap(scala.Function1[_,scala.Array[_]])` ≠ `flatMap(scala.Function1[_,java.lang.String])`); dropping type
-args once collapsed overloads + hid the extra `flatMap`s (PR #2 review). `isPublic` = one check for both readers:
-qualified-private (`private[nonempty]`) forwarder never counts as offered. `ApiCompletenessSpec`: std − offered −
-excluded = empty; offered − std = listed extras exactly (`zip` NonEmptyVec / NonEmptySet, `flatMap` to NonEmptyVec /
-NonEmptySet / Array / String, reasons); exclusions all real + not offered; companion extensions = `{flatten,
+wildcards + `Element` marker = `_`, union = members joined by ` | `, using / implicit + receiver clauses dropped. One
+entry per overload, arity AND type args (`flatMap(scala.Function1[_,java.lang.String])` ≠
+`flatMap(scala.Function1[_,scala.collection.IterableOnce[_]])`); dropping type args once collapsed overloads + hid the
+extra `flatMap`s (PR #2 review). `isPublic` = one check for both readers: qualified-private (`private[nonempty]`)
+forwarder never counts as offered. `ApiCompletenessSpec`: std − offered − excluded = empty; offered − std = listed
+extras exactly (`zip` NonEmptyVec / NonEmptySet, `flatMap` to NonEmptyVec / NonEmptySet / Array-or-collection union /
+String, reasons); exclusions all real + not offered; companion extensions = `{flatten,
 transpose}`. `equals` / `hashCode()` / `toString()` declared both sides → offered. Fixtures: 2 unary overloads, 1
 forwarded → other missing; 2 `List[String]` / `List[Int]` overloads, 1 forwarded → other missing; package-private
 forwarders → nothing offered. Macro traps: `Symbol.info` = `@experimental` → use `owner.memberType(symbol)`; `Symbol

@@ -72,7 +72,11 @@ argument:
 ```scala
 val everything: NonEmptySet[Any] = numbers.toSet.flatMap(_ => roles) // NonEmptySet[Any]
 numbers.flatMap[AnyVal](number => List(number))                      // Vector[AnyVal]
+val letters: Set[AnyVal] = roles.flatMap(role => role)               // Set[AnyVal]
 ```
+
+A function may return an array on some branches and another collection on others, as with the standard `flatMap`:
+`numbers.flatMap(number => if (number > 1) Array(number) else Nil)` is a `Vector[Int]`.
 
 An explicit `Ordering`, `Numeric` or other context argument is passed with `using`, as Scala 3 expects for the
 standard collections too:

@@ -72,6 +72,21 @@ object Usage {
 
   def nameLetters(users: NonEmptyVec[User]): Set[Char] = users.toSet.flatMap(_.name)
 
+  def nameLettersAsValues(users: NonEmptyVec[User]): Set[AnyVal] = users.toSet.flatMap(_.name)
+
+  def nameLettersExplicitly(users: NonEmptyVec[User]): Vector[Char] = users.flatMap[Char](_.name)
+
+  def agesFromArrays(users: NonEmptyVec[User]): Set[AnyVal] = users.toSet.flatMap[AnyVal](user => Array(user.age))
+
+  def adultAges(users: NonEmptySet[User]): Set[Int] =
+    users.flatMap(user => if (user.age >= 18) Array(user.age) else List.empty[Int])
+
+  def adultNameLettersAsValues(users: NonEmptySet[User]): Set[AnyVal] =
+    for {
+      user   <- users if user.age >= 18
+      letter <- user.name
+    } yield letter
+
   def adultNameLetters(users: NonEmptyVec[User]): Vector[Char] =
     for {
       user   <- users if user.age >= 18

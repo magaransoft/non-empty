@@ -353,6 +353,32 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       inferredStringsTyped shouldBe Set('a', 'b', 'c')
     }
 
+    it("flat-maps to strings and arrays at a wider type, and to arrays on some branches, as Set does") {
+      // Strict equality has no CanEqual for AnyVal: the results are compared here only.
+      given CanEqual[AnyVal, AnyVal]       = CanEqual.derived
+      val words                            = NonEmptySet("ab", "c")
+      val explicitChars                    = words.flatMap[Char](word => word)
+      val explicitCharsTyped: Set[Char]    = explicitChars
+      val widenedChars: Set[AnyVal]        = words.flatMap(word => word)
+      val explicitValues                   = words.flatMap[AnyVal](word => word)
+      val explicitValuesTyped: Set[AnyVal] = explicitValues
+      explicitCharsTyped shouldBe Set('a', 'b', 'c')
+      widenedChars shouldBe Set[AnyVal]('a', 'b', 'c')
+      explicitValuesTyped shouldBe widenedChars
+      val ints: Array[Int]               = Array(7)
+      val widenedArray                   = numbers.flatMap[AnyVal](_ => ints)
+      val widenedArrayTyped: Set[AnyVal] = widenedArray
+      val expectedArray: Set[AnyVal]     = numbers.flatMap(_ => ints)
+      widenedArrayTyped shouldBe set.flatMap[AnyVal](_ => ints)
+      expectedArray shouldBe widenedArrayTyped
+      val mixed                         = numbers.flatMap(number => if (number > 2) Array(number) else List.empty[Int])
+      val mixedTyped: Set[Int]          = mixed
+      val mixedValues                   = numbers.flatMap[AnyVal](number => if (number > 2) Array(number) else Nil)
+      val mixedValuesTyped: Set[AnyVal] = mixedValues
+      mixedTyped shouldBe set.flatMap(number => if (number > 2) Array(number) else List.empty[Int])
+      mixedValuesTyped shouldBe Set[AnyVal](3)
+    }
+
     it("picks flatMap's result type with no expected type, in calls and in for comprehensions") {
       val same      = numbers.flatMap(number => NonEmptySet(number))
       val crossKind = numbers.flatMap(number => NonEmptyVec(number))
@@ -565,6 +591,25 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       } yield copy
       val inferredTyped: Set[Int] = inferred
       inferredTyped shouldBe Set(3)
+    }
+
+    it("generates from strings at a wider element type, and from arrays on some branches, after a guard") {
+      // Strict equality has no CanEqual for AnyVal: the results are compared here only.
+      given CanEqual[AnyVal, AnyVal] = CanEqual.derived
+      val widenedChars: Set[AnyVal] = for {
+        word   <- NonEmptySet("ab", "c") if word.length > 1
+        letter <- word
+      } yield letter
+      widenedChars shouldBe Set[AnyVal]('a', 'b')
+      val explicitChars: Set[Char] = NonEmptySet("ab", "c").withFilter(_.length > 1).flatMap[Char](word => word)
+      explicitChars shouldBe Set('a', 'b')
+      val ints: Array[Int]               = Array(7)
+      val widenedArray                   = numbers.withFilter(_ > 2).flatMap[AnyVal](_ => ints)
+      val widenedArrayTyped: Set[AnyVal] = widenedArray
+      widenedArrayTyped shouldBe Set[AnyVal](7)
+      val mixed                = numbers.withFilter(_ > 1).flatMap(number => if (number > 2) Array(number) else List(-number))
+      val mixedTyped: Set[Int] = mixed
+      mixedTyped shouldBe Set(3, -2)
     }
   }
 
