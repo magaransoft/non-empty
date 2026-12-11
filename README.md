@@ -49,10 +49,9 @@ precise result type the non-emptiness allows:
   `partition`, `flatMap` to collections that may be empty (arrays and strings included, as on the standard
   collections), and so on.
 - `toVector` on a `NonEmptyVec` and `toSet` on a `NonEmptySet` give back the plain collection, the same instance.
-  `toSet` widens too, as on a `Set`: `val anything: Set[Any] = roles.toSet` gives a new set where the old one could
-  not answer for every element of the wider type, such as a sorted set or a map's key set. Converting to another
-  collection gives its non-empty type where there is one: `NonEmptyVec#toSet` is a `NonEmptySet`,
-  `NonEmptySet#toVector` a `NonEmptyVec`, and `toList` a `::`.
+  `toSet` widens too, as on a `Set`: `val anything: Set[Any] = roles.toSet`. Converting to another collection gives
+  its non-empty type where there is one: `NonEmptyVec#toSet` is a `NonEmptySet`, `NonEmptySet#toVector` a
+  `NonEmptyVec`, and `toList` a `::`.
 
 `flatMap` takes its result type from the function's: its overloads give the non-empty type for a function to a
 non-empty collection, of either kind, and the plain one otherwise. So a `for` comprehension over non-empty generators
@@ -104,6 +103,10 @@ def describe(values: Vector[Int]): String = values.mkString(", ")
 describe(numbers)          // does not compile
 describe(numbers.toVector) // fine
 ```
+
+A `NonEmptySet` behaves as a set built by `Set(...)`, whatever it was built from: `parse` and `unsafeFrom` rebuild a
+sorted set, a list set or a map's key set into one. Its equality, hashing and membership use the elements' own `==`
+and `##`: one parsed from a case-insensitive sorted set that holds `"a"` does not contain `"A"`.
 
 Equality under `-language:strictEquality` works between two values of the same non-empty type.
 

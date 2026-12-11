@@ -1,10 +1,8 @@
 package com.magaran.nonempty
 
-import scala.annotation.publicInBinary
 import scala.annotation.targetName
 import scala.collection.immutable.ArraySeq
 import scala.collection.immutable.HashSet
-import scala.collection.immutable.ListSet
 import scala.collection.immutable.WrappedString
 import scala.collection.mutable
 import scala.collection.Factory
@@ -13,10 +11,14 @@ import scala.collection.LazyZip2
 import scala.collection.Stepper
 import scala.collection.StepperShape
 import scala.collection.View
-import scala.compiletime.summonFrom
 import scala.reflect.ClassTag
 
 /** An immutable `Set` that holds at least one element.
+  *
+  * It behaves as a set built by `Set(...)`, because it always wraps one: a set of one to four elements, or a
+  * `HashSet`. `parse` and `unsafeFrom` rebuild any other set they are given, a sorted set, a list set or a map's key
+  * set included, so equality, hashing and membership use the elements' own `==` and `##`. The standard operations
+  * on such a set give such a set, so every result keeps it.
   *
   * A final class around a `Set`, extending no collection trait: it is not a `Set` or an `Iterable`, so a method that
   * takes one of those receives `.toSet`, which is the wrapped set itself. There is no implicit conversion. Invariant,
@@ -32,12 +34,12 @@ import scala.reflect.ClassTag
   * methods are not offered either.
   */
 @SerialVersionUID(1L)
-final class NonEmptySet[A] private (@publicInBinary private[nonempty] val set: Set[A]) extends Serializable {
+final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends Serializable {
 
   // Equality and rendering
 
-  /** Equal to another non-empty set with the same elements, as `Set` equality is. Never equal to a plain `Set`, which
-    * is not equal to a `NonEmptySet` either: compare through `toSet`.
+  /** Equal to another non-empty set with the same elements, by their `==`, as `Set` equality is; equal sets have equal
+    * hash codes. Never equal to a plain `Set`, which is not equal to a `NonEmptySet` either: compare through `toSet`.
     */
   infix override def equals(other: Any): Boolean = other match {
     case that: NonEmptySet[?] => set.equals(that.set)
@@ -50,18 +52,10 @@ final class NonEmptySet[A] private (@publicInBinary private[nonempty] val set: S
 
   // Leaving the type
 
-  /** The elements as a plain `Set`. Decided at compile time: at the set's own element type, the wrapped set itself, so
-    * a sorted set or one with its own equality stays one; at a wider element type, as `Set#toSet` gives, a set built
-    * as by the `IterableOnce` overload of `NonEmptySet.parse`, which keeps it only when it tests membership with plain
-    * equality, and so answers soundly for any element of the wider type.
-    *
-    * One `inline` method rather than two overloads: a selection on an overloaded parameterless method's result, as in
-    * `elements.toSet.contains(element)` through an extension or `elements.toSet shouldBe expected`, does not resolve.
+  /** The elements as a plain `Set`: the wrapped set itself, at a wider element type too, as `Set#toSet` gives. Sound
+    * at any wider type, since the set tests membership with `==`.
     */
-  inline def toSet[B >: A]: Set[B] = summonFrom {
-    case sameType: (Set[A] =:= Set[B]) => sameType(set)
-    case _                             => NonEmptySet.setOf[B](set)
-  }
+  def toSet[B >: A]: Set[B] = set.toSet[B]
 
   /** The elements as a non-empty vector, in iteration order. */
   def toVector: NonEmptyVec[A] = NonEmptyVec.assumeNonEmpty(set.toVector)
@@ -111,7 +105,7 @@ final class NonEmptySet[A] private (@publicInBinary private[nonempty] val set: S
   def | (that: scala.collection.Set[A]): NonEmptySet[A]          = new NonEmptySet(set | that)
 
   /** The set with `suffix`'s elements added, by the set's own concatenation: it adds to the set rather than rebuilding
-    * it, and keeps a sorted set sorted, as `Set#++` does.
+    * it, as `Set#++` does.
     */
   def ++ (suffix: IterableOnce[A]): NonEmptySet[A] = new NonEmptySet(set ++ suffix)
 
@@ -307,48 +301,37 @@ object NonEmptySet {
   def apply[A](element: A, elements: A*): NonEmptySet[A] =
     new NonEmptySet(Set.newBuilder[A].addOne(element).addAll(elements).result())
 
-  /** `set` as a non-empty set, or `None` when it is empty. The set itself is kept, whatever its implementation, so a
-    * sorted set or one with its own notion of equality answers membership as it did. `Set` is invariant, so this
-    * applies only at the set's own element type: widening it goes through the `IterableOnce` overload, which rebuilds
-    * it unless it tests membership with plain equality.
+  /** `elements` as a non-empty set, or `None` when there are none. A set `Set(...)` would build, of one to four elements
+    * or a `HashSet`, is kept as it is; any other collection is rebuilt into one, a sorted set, a list set or a map's
+    * key set included, so it tests membership with `==` as a `Set(...)` does.
     */
-  def parse[A](set: Set[A]): Option[NonEmptySet[A]] = if (set.isEmpty) None else Some(new NonEmptySet(set))
+  def parse[A](elements: IterableOnce[A]): Option[NonEmptySet[A]] = {
+    val set = setOf(elements)
+    if (set.isEmpty) None else Some(new NonEmptySet(set))
+  }
 
-  /** `elements` as a non-empty set, or `None` when there are none. A standard hash set, list set or set of one to four
-    * elements is kept as it is; any other collection, sorted sets and map key sets included, is rebuilt with ordinary
-    * equality.
-    */
-  def parse[A](elements: IterableOnce[A]): Option[NonEmptySet[A]] = parse(setOf(elements))
-
-  /** `set` as a non-empty set, for a caller that has already established it holds an element. The set itself is kept,
-    * as by the `Set` overload of `parse`.
-    *
-    * @throws IllegalArgumentException
-    *   when the set is empty
-    */
-  def unsafeFrom[A](set: Set[A]): NonEmptySet[A] =
-    if (set.isEmpty) throw new IllegalArgumentException("NonEmptySet.unsafeFrom: no elements, at least one required")
-    else new NonEmptySet(set)
-
-  /** `elements` as a non-empty set, for a caller that has already established there is at least one. Built as by the
-    * `IterableOnce` overload of `parse`.
+  /** `elements` as a non-empty set, for a caller that has already established there is at least one. Kept or rebuilt
+    * as by `parse`.
     *
     * @throws IllegalArgumentException
     *   when there are no elements
     */
-  def unsafeFrom[A](elements: IterableOnce[A]): NonEmptySet[A] = unsafeFrom(setOf(elements))
+  def unsafeFrom[A](elements: IterableOnce[A]): NonEmptySet[A] = {
+    val set = setOf(elements)
+    if (set.isEmpty) throw new IllegalArgumentException("NonEmptySet.unsafeFrom: no elements, at least one required")
+    else new NonEmptySet(set)
+  }
 
-  /** `elements` as a set that answers membership soundly at `A`, which may be wider than the type they were collected
-    * at. A set that tests membership with plain equality is sound at any wider type, so it is kept: the standard hash
-    * set, list set and sets of one to four elements. Anything else is rebuilt from its iterator. Not `Set.from`: it
-    * also keeps a map's key set, which tests membership with the map's own lookup, and an `IntMap`'s throws
-    * `ClassCastException` on a key that is not an `Int`.
+  /** `elements` as the kind of set `Set(...)` builds, the only kind a `NonEmptySet` wraps. A set of one to four elements
+    * or a `HashSet` is one already, and is kept, at `A` too when `A` is wider than the type it was built at: it tests
+    * membership with `==`, which answers at any type. Anything else is rebuilt from its iterator. Not `Set.from`: it
+    * also keeps a list set, which `Set(...)` never builds, and a map's key set, which tests membership with the map's
+    * own lookup; an `IntMap`'s throws `ClassCastException` on a key that is not an `Int`.
     */
-  @publicInBinary private[nonempty] def setOf[A](elements: IterableOnce[A]): Set[A] = elements match {
+  private def setOf[A](elements: IterableOnce[A]): Set[A] = elements match {
     // The element type cannot be tested at runtime, and need not be: equality answers at any type.
-    case kept: (HashSet[?] | ListSet[?] | Set.Set1[?] | Set.Set2[?] | Set.Set3[?] | Set.Set4[?]) =>
-      kept.asInstanceOf[Set[A]]
-    case _ => Set.from(elements.iterator)
+    case kept: (HashSet[?] | Set.Set1[?] | Set.Set2[?] | Set.Set3[?] | Set.Set4[?]) => kept.asInstanceOf[Set[A]]
+    case _                                                                          => Set.from(elements.iterator)
   }
 
   /** `set` as a non-empty set, unchecked: for this library's own code, where non-emptiness is already proven. */

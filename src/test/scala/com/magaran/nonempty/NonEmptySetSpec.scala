@@ -2,9 +2,9 @@ package com.magaran.nonempty
 
 import java.util.concurrent.atomic.AtomicInteger
 
+import scala.collection.immutable.HashMap
 import scala.collection.immutable.HashSet
 import scala.collection.immutable.IntMap
-import scala.collection.immutable.ListMap
 import scala.collection.immutable.ListSet
 import scala.collection.immutable.LongMap
 import scala.collection.immutable.TreeSet
@@ -47,15 +47,18 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       thrown.getMessage should include("at least one required")
     }
 
-    it("keeps a set given at its own element type, sorted or with its own equality") {
-      val caseInsensitive = TreeSet("A")(using Ordering.by[String, String](_.toLowerCase))
-      caseInsensitive.contains("a") shouldBe true
-      val parsed = NonEmptySet.parse(caseInsensitive)
+    it(
+      "rebuilds a sorted set, or one with its own equality, into the set Set(...) builds, at its own element type too"
+    ) {
+      val lower = TreeSet("a")(using Ordering.by[String, String](_.toLowerCase))
+      lower.contains("A") shouldBe true
+      val parsed = NonEmptySet.parse(lower)
+      parsed.exists(_.contains("A")) shouldBe false
       parsed.exists(_.contains("a")) shouldBe true
-      parsed.exists(_.toSet eq caseInsensitive) shouldBe true
-      val unchecked = NonEmptySet.unsafeFrom(caseInsensitive)
-      unchecked.contains("a") shouldBe true
-      (unchecked.toSet eq caseInsensitive) shouldBe true
+      val unchecked = NonEmptySet.unsafeFrom(lower)
+      unchecked.contains("A") shouldBe false
+      unchecked.toSet shouldBe Set("a")
+      (unchecked.toSet eq lower) shouldBe false
     }
 
     it("rebuilds a set whose element type widens, with ordinary equality") {
@@ -67,9 +70,11 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
     }
 
     it("rebuilds a map's key set whose element type widens, so membership answers rather than throws") {
-      val intKeys: Set[Int]                 = IntMap(1 -> "one").keySet
-      val longKeys: Set[Long]               = LongMap(1L -> "one").keySet
-      val widened: Option[NonEmptySet[Any]] = NonEmptySet.parse[Any](intKeys)
+      val intKeys: Set[Int]                        = IntMap(1 -> "one").keySet
+      val longKeys: Set[Long]                      = LongMap(1L -> "one").keySet
+      val widened: Option[NonEmptySet[Any]]        = NonEmptySet.parse[Any](intKeys)
+      val byExpectedType: Option[NonEmptySet[Any]] = NonEmptySet.parse(intKeys)
+      byExpectedType.exists(_.contains("other")) shouldBe false
       widened.exists(_.contains("other")) shouldBe false
       widened.exists(_.contains(1)) shouldBe true
       widened.exists(_.incl("other").contains("other")) shouldBe true
@@ -78,21 +83,28 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       NonEmptySet.unsafeFrom[Any](longKeys).contains("other") shouldBe false
     }
 
-    it("keeps a map's key set at its own element type") {
+    it("rebuilds a map's key set at its own element type too, into the set Set(...) builds") {
       val keys: Set[Int] = IntMap(1 -> "one").keySet
-      NonEmptySet.parse(keys).exists(_.toSet eq keys) shouldBe true
-      (NonEmptySet.unsafeFrom(keys).toSet eq keys) shouldBe true
+      NonEmptySet.parse(keys).exists(_.toSet eq keys) shouldBe false
+      NonEmptySet.parse(keys).map(_.toSet) shouldBe Some(Set(1))
+      (NonEmptySet.unsafeFrom(keys).toSet eq keys) shouldBe false
     }
 
-    it("keeps a standard set whose element type widens, since it tests membership with plain equality") {
+    it("keeps a set Set(...) builds, at a wider element type too, since it tests membership with plain equality") {
       val hashSet: Set[Int] = HashSet(1, 2, 3, 4, 5)
-      val listSet: Set[Int] = ListSet(1, 2)
       val small: Set[Int]   = Set(1, 2, 3)
       NonEmptySet.parse[Any](hashSet).exists(_.toSet eq hashSet) shouldBe true
       (NonEmptySet.unsafeFrom[Any](hashSet).toSet eq hashSet) shouldBe true
-      (NonEmptySet.unsafeFrom[Any](listSet).toSet eq listSet) shouldBe true
       (NonEmptySet.unsafeFrom[Any](small).toSet eq small) shouldBe true
       NonEmptySet.unsafeFrom[Any](hashSet).contains("other") shouldBe false
+    }
+
+    it("rebuilds a list set, which Set(...) never builds") {
+      val listSet: Set[Int] = ListSet(1, 2)
+      val rebuilt           = NonEmptySet.unsafeFrom(listSet).toSet
+      (rebuilt eq listSet) shouldBe false
+      rebuilt.isInstanceOf[ListSet[?]] shouldBe false
+      rebuilt shouldBe Set(1, 2)
     }
 
     it("checks membership in the set it builds when applied right away, not in the element it was built from") {
@@ -106,6 +118,20 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       (NonEmptySet(1, 2) == NonEmptySet(2, 1)) shouldBe true
       (NonEmptySet("a") != NonEmptySet("b")) shouldBe true
     }
+
+    it("agrees with its hash code, and compares the same both ways, whatever set it was built from") {
+      val caseInsensitive = Ordering.by[String, String](_.toLowerCase)
+      val lower           = NonEmptySet.unsafeFrom(TreeSet("a")(using caseInsensitive))
+      val upper           = NonEmptySet.unsafeFrom(TreeSet("A")(using caseInsensitive))
+      (lower == upper) shouldBe false
+      (lower == NonEmptySet("a")) shouldBe true
+      (NonEmptySet("a") == lower) shouldBe true
+      (upper == NonEmptySet("a")) shouldBe false
+      (NonEmptySet("a") == upper) shouldBe false
+      lower.hashCode() shouldBe NonEmptySet("a").hashCode()
+      HashMap(lower -> 1).get(NonEmptySet("a")) shouldBe Some(1)
+      HashMap(lower -> 1).get(upper) shouldBe None
+    }
   }
 
   describe("leaving the type") {
@@ -118,13 +144,13 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       (ownType eq numbers.toSet) shouldBe true
     }
 
-    it("keeps the instance at the set's own element type, sorted or with its own equality, in generic code too") {
+    it("keeps the instance at the set's own element type, in generic code too") {
       def atOwnType[T](values: NonEmptySet[T]): Set[T] = values.toSet
-      val caseInsensitive                              = TreeSet("A")(using Ordering.by[String, String](_.toLowerCase))
-      val sorted                                       = NonEmptySet.unsafeFrom(caseInsensitive)
-      (sorted.toSet eq caseInsensitive) shouldBe true
-      sorted.toSet.contains("a") shouldBe true
-      (atOwnType(sorted) eq caseInsensitive) shouldBe true
+      val plain: Set[Int]                              = HashSet(1, 2, 3, 4, 5)
+      val elements                                     = NonEmptySet.unsafeFrom(plain)
+      (elements.toSet eq plain) shouldBe true
+      elements.toSet.contains(5) shouldBe true
+      (atOwnType(elements) eq plain) shouldBe true
     }
 
     it("widens to a plain Set of a wider element type, as Set#toSet does") {
@@ -138,7 +164,7 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       expected.contains("other") shouldBe false
     }
 
-    it("rebuilds a set whose element type widens, unless it tests membership with plain equality") {
+    it("widens to the very set it wraps, which answers membership at the wider type, as Set#toSet does") {
       def widened[T, U >: T](values: NonEmptySet[T]): Set[U] = values.toSet
       val caseInsensitive                                    = TreeSet("A")(using Ordering.by[String, String](_.toLowerCase))
       val sortedAsAny: Set[Any]                              = NonEmptySet.unsafeFrom(caseInsensitive).toSet
@@ -149,12 +175,13 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       widened[Int, Any](NonEmptySet.unsafeFrom(keys)).contains("other") shouldBe false
       val hashSet: Set[Int] = HashSet(1, 2, 3, 4, 5)
       (NonEmptySet.unsafeFrom(hashSet).toSet[Any] eq hashSet) shouldBe true
+      (widened[Int, Any](NonEmptySet.unsafeFrom(hashSet)) eq hashSet) shouldBe true
     }
 
     it("lists the elements in the set's own iteration order") {
-      val keys = ListMap.from((1 to 10).map(number => number -> number)).keySet
-      NonEmptySet.unsafeFrom(keys).toList shouldBe keys.iterator.toList
-      NonEmptySet.unsafeFrom(keys).toVector.toVector shouldBe keys.iterator.toVector
+      val plain = Set.from(1 to 10)
+      NonEmptySet.unsafeFrom(plain).toList shouldBe plain.iterator.toList
+      NonEmptySet.unsafeFrom(plain).toVector.toVector shouldBe plain.iterator.toVector
     }
 
     it("converts to the non-empty Vector and List") {
@@ -225,8 +252,6 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       NonEmptySetSpec.hashCodeCalls.get shouldBe 0
       (concatenated.toSet eq plain) shouldBe true
       (concat.toSet eq plain) shouldBe true
-      val caseInsensitive = TreeSet("A")(using Ordering.by[String, String](_.toLowerCase))
-      (NonEmptySet.unsafeFrom(caseInsensitive) ++ List("b")).contains("B") shouldBe true
     }
 
     it("widens the element type when concatenating, as Set does") {

@@ -6,8 +6,14 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
 ## Types
 
 - `final class NonEmptyVec[+A] private (private[nonempty] val vector: Vector[A]) extends Serializable`;
-  `final class NonEmptySet[A] private (@publicInBinary private[nonempty] val set: Set[A]) extends Serializable`
+  `final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends Serializable`
   (invariant, like `Set`). One wrapper object per value.
+- `NonEmptySet` = behavior of `Set(...)` (owner, PR #2 round 3: "must match the behavior of scala Sets created with
+  Set.apply"). Wraps ONLY what `Set(...)` builds: `Set1`-`Set4` / `HashSet`. `parse` / `unsafeFrom` rebuild rest
+  (sorted, custom equality, `ListSet`, map key sets) → equality, `##`, membership = elements' `==` / `##`, equal sets
+  equal hashes. Std ops on those types give those types → invariant holds w/o per-op check.
+- Scala callers only (owner, round 3). JVM-public ctor, `assumeNonEmpty` static forwarders, Java deserialization =
+  NOT checked for emptiness. No Java-side guards.
 - Extends NO collection trait: not `Vector` / `Seq` / `Set` / `Iterable` / `IterableOnce` / function subtype (owner,
   PR #2 round 2). Why: std ops traits make `:+` / `+:` / `++` (Seq / Iterable) + Set `+` / `++` / `union` / `|`
   FINAL → result stuck at plain `CC[B]` / `C`, can't narrow; `IterableOnce` companion's deprecated
@@ -43,20 +49,16 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
   `IllegalArgumentException` on empty. `private[nonempty] assumeNonEmpty` = unchecked, lib-internal (cross-type
   conversions).
   - Vec: `Vector.from` → `Vector` input reused, no copy (covariant → widening safe).
-  - Set: exact-type overloads `parse(Set[A])` / `unsafeFrom(Set[A])` keep instance as-is, sorted / custom-equality sets
-    included. `Set` invariant → only at set's own element type. `IterableOnce` overloads = `setOf` → keeps only sets
-    w/ plain-equality membership (`HashSet`, `ListSet`, `Set1`-`Set4`: sound at any wider type), rebuilds rest from
-    iterator. Rebuild = right when widening: `TreeSet[String]` kept as `Set[Any]` → `contains(42)` =
-    `ClassCastException` in its ordering. NEVER `Set.from` there: Scala 3.9 std also keeps map key sets → `IntMap` /
-    `LongMap` key set as `Set[Any]` → `contains("x")` = `ClassCastException`.
-  - `NonEmptySet#toSet[B >: A]: Set[B]` = ONE `inline` member, `summonFrom` on `Set[A] =:= Set[B]`: exact → wrapped
-    instance (sorted / custom-equality kept); wider → `setOf` (as `parse[B]`). NEVER 2 overloads (`toSet` +
-    `toSet[B >: A]`): selection on an overloaded nullary method's result (`nes.toSet shouldBe s`, extension call on
-    it) doesn't resolve. Only `inline` in lib. Its refs (`set`, `setOf`) = `@publicInBinary private[nonempty]` → no
-    `inline$` accessor (synthetic public member + binary-compat trap).
-  - NEVER widen via std `toSet[B]` / `Set.from` (map key set bug above).
-- `NonEmptySet#++` / `concat` = 2 member overloads: exact `(IterableOnce[A])` = set's own concat (no rehash, sorted
-  kept) + widening `[B >: A](IterableOnce[B])` (`@targetName`) = new set. `A` fixed by class → exact wins by
+  - Set: `IterableOnce` only (no `Set[A]` overloads), via private `setOf`: keeps `Set1`-`Set4` / `HashSet` (plain
+    equality → sound at any wider type too), rebuilds rest from iterator. NEVER `Set.from` there: keeps `ListSet`
+    (never built by `Set(...)`) + map key sets (Scala 3.9: `IntMap` / `LongMap` key set as `Set[Any]` →
+    `contains("x")` = `ClassCastException`).
+  - `NonEmptySet#toSet[B >: A]: Set[B]` = plain member, `set.toSet[B]` → std `Set.from` → same instance for
+    `Set1`-`Set4` / `HashSet`, at own or wider type. NEVER 2 overloads (`toSet` + `toSet[B >: A]`): selection on an
+    overloaded nullary method's result (`nes.toSet shouldBe s`, extension call on it) doesn't resolve. No `inline` in
+    lib.
+- `NonEmptySet#++` / `concat` = 2 member overloads: exact `(IterableOnce[A])` = set's own concat (no rehash) +
+  widening `[B >: A](IterableOnce[B])` (`@targetName`) = new set. `A` fixed by class → exact wins by
   specificity, widening call picks other.
 - `CanEqual` given in companion, same type both sides. No `NonEmptyVec` vs `Vector` `CanEqual` → compare via
   `.toVector`.

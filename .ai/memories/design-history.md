@@ -118,3 +118,17 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   fixture `emit(List[String])` + `emit(List[Int])` w/ only a `private[nonempty]` forwarder passed. Fix: keep
   normalized type args, one `isPublic` check for members + extensions. Surfaced the extra `flatMap` overloads (all
   had collapsed into std's `flatMap(scala.Function1)`), now listed w/ reasons.
+
+## 2026-12-11 — PR #2 review, round 3 (Jhin, manual)
+
+- P2 (JVM constructor): Scala `private` ctor + `private[nonempty] assumeNonEmpty` = public in bytecode (companion =
+  separate JVM class; ctor can't be name-mangled) → Java `new NonEmptyVec<>(Vector$.MODULE$.empty())` = empty value.
+  Java deserialization skips ctor too. Proposed: ctor check + `readObject` check. Owner: won't fix, Scala callers only.
+- P2 (`NonEmptySet` hash): case-insensitive `TreeSet("a")` vs `TreeSet("A")` wrapped → equal, different hashes
+  (`HashMap` lookup missed), asymmetric vs `NonEmptySet("A")`. Probed: std `TreeSet` identical (ordering inconsistent
+  w/ `equals`). Owner: `NonEmptySet` must behave as `Set(...)`, whatever the input. Reverses round-1 ruling (exact-type
+  `parse(Set[A])` / `unsafeFrom(Set[A])` kept instance, sorted / custom equality included). Fix: wrap only `Set1`-`Set4`
+  / `HashSet`, rebuild rest (`ListSet` too: never built by `Set(...)`); `Set[A]` overloads dropped (redundant →
+  `val x: Option[NonEmptySet[Any]] = parse(intKeys)` now compiles); `toSet` = plain `set.toSet[B]` (inline
+  `summonFrom` + `@publicInBinary` gone). Rejected: hash by size (all same-size sets collide), compare by element `==`
+  while keeping sorted instance (wrappers unequal where wrapped sets equal).
