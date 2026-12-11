@@ -445,6 +445,18 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
       allocatedBy { val _ = large ++: small } should be < 65536L
       (small ++ large).toVector shouldBe -1 +: Vector.range(0, 131072)
       (large ++: small).toVector shouldBe Vector.range(0, 131072) :+ -1
+      // A function typed to any IterableOnce that returns a non-empty vector: flatMap's builder takes its nodes too.
+      val rows: Int => IterableOnce[Int] = number => if (number > 0) large else Nil
+      (1 to 20).foreach(_ => small.flatMap(rows) ++ NonEmptyVec(1).flatMap(rows))
+      allocatedBy { val _ = NonEmptyVec(1).flatMap(rows) } should be < 65536L
+      NonEmptyVec(1).flatMap(rows) shouldBe Vector.range(0, 131072)
+    }
+
+    it("parses a non-empty vector, checked or not, by reusing the vector it wraps") {
+      val plain   = Vector.range(0, 1000)
+      val wrapped = NonEmptyVec.unsafeFrom(plain)
+      NonEmptyVec.parse(wrapped).exists(_.toVector eq plain) shouldBe true
+      (NonEmptyVec.unsafeFrom(wrapped).toVector eq plain) shouldBe true
     }
 
     it("takes named arguments in Vector's spelling, reaching its own members, not a deprecated extension") {

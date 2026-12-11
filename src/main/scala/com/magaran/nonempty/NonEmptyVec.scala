@@ -143,7 +143,7 @@ final class NonEmptyVec[+A] private (private[nonempty] val vector: Vector[A]) ex
   infix def map[B](f: A => B): NonEmptyVec[B] = new NonEmptyVec(vector.map(f))
 
   /** Each element to a collection, concatenated in order: may be empty, so a plain `Vector`. */
-  infix def flatMap[B](f: A => IterableOnce[B]): Vector[B] = vector.flatMap(f)
+  infix def flatMap[B](f: A => IterableOnce[B]): Vector[B] = vector.flatMap(element => unwrapped(f(element)))
 
   /** Each element to a non-empty vector or set, concatenated in order: never empty. Their element type may be narrower
     * than the result's, as `Vector#flatMap` allows.
@@ -369,7 +369,7 @@ object NonEmptyVec {
 
   /** `elements` as a non-empty vector, or `None` when there are none. A `Vector` is reused, not copied. */
   def parse[A](elements: IterableOnce[A]): Option[NonEmptyVec[A]] = {
-    val vector = Vector.from(elements)
+    val vector = Vector.from(unwrapped(elements))
     if (vector.isEmpty) None else Some(new NonEmptyVec(vector))
   }
 
@@ -380,7 +380,7 @@ object NonEmptyVec {
     *   when there are no elements
     */
   def unsafeFrom[A](elements: IterableOnce[A]): NonEmptyVec[A] = {
-    val vector = Vector.from(elements)
+    val vector = Vector.from(unwrapped(elements))
     if (vector.isEmpty) throw new IllegalArgumentException("NonEmptyVec.unsafeFrom: no elements, at least one required")
     else new NonEmptyVec(vector)
   }
@@ -393,7 +393,7 @@ object NonEmptyVec {
     */
   private[nonempty] def collectionOf[B](result: Array[? <: B] | IterableOnce[B]): IterableOnce[B] = result match {
     case array: Array[? <: B]      => ArraySeq.unsafeWrapArray(array)
-    case elements: IterableOnce[B] => elements
+    case elements: IterableOnce[B] => unwrapped(elements)
   }
 
   /** As [[collectionOf]], for a function that may also return a string: its characters, wrapped without a copy. */
@@ -433,7 +433,8 @@ object NonEmptyVec {
   extension [A](elements: NonEmptyVec[A]) {
 
     /** Every inner collection's elements, in order: may be empty, so a plain `Vector`. */
-    def flatten[B](using asIterable: A => IterableOnce[B]): Vector[B] = elements.vector.flatten
+    def flatten[B](using asIterable: A => IterableOnce[B]): Vector[B] =
+      elements.vector.flatMap(element => unwrapped(asIterable(element)))
 
     /** Rows to columns. Zero-width rows give no column, so the outer Vector may be empty; every column holds one
       * element per row, and there is a row, so each column is non-empty.
@@ -456,7 +457,8 @@ object NonEmptyVec {
     infix def map[B](f: A => B): Vector[B] = vector.withFilter(predicate).map(f)
 
     // The standard view's own `flatMap`, so the only overload that keeps the JVM name.
-    infix def flatMap[B](f: A => IterableOnce[B]): Vector[B] = vector.withFilter(predicate).flatMap(f)
+    infix def flatMap[B](f: A => IterableOnce[B]): Vector[B] =
+      vector.withFilter(predicate).flatMap(element => unwrapped(f(element)))
 
     @targetName("flatMapNonEmptyIterableOnce")
     infix def flatMap[B](f: A => NonEmptyIterableOnce[B]): Vector[B] =

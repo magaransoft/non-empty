@@ -241,6 +241,17 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       unitedOperator.toSet shouldBe (set | Set(9))
     }
 
+    it("parses a non-empty set, checked or not, by reusing the set it wraps, without rehashing it") {
+      val plain   = HashSet.from((1 to 4096).map(NonEmptySetSpec.CountedElement(_)))
+      val wrapped = NonEmptySet.unsafeFrom(plain)
+      NonEmptySetSpec.hashCodeCalls.set(0)
+      val parsed    = NonEmptySet.parse(wrapped)
+      val unchecked = NonEmptySet.unsafeFrom(wrapped)
+      NonEmptySetSpec.hashCodeCalls.get shouldBe 0
+      parsed.exists(_.toSet eq plain) shouldBe true
+      (unchecked.toSet eq plain) shouldBe true
+    }
+
     it("adds a non-empty set's elements without rehashing them, as Set does with a HashSet's") {
       val plain   = HashSet.from((1 to 4096).map(NonEmptySetSpec.CountedElement(_)))
       val left    = NonEmptySet.unsafeFrom(plain)

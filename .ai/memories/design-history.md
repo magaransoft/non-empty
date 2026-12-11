@@ -296,3 +296,8 @@ Owner: auto mode w/ Jhin up to 10 re-reviews; stop on CLEAN, disagreement, or 10
   elements always inserted → never empty. Fix: `patch[B >: A](from, other: NonEmptyIterableOnce[B], replaced):
   NonEmptyVec[B]` (no `@targetName`: erasure differs), Vec-only gate extra (Set has no `patch`). Only method where a
   non-empty ARG (not receiver) guarantees the result. Tests vs `Vector.patch`: negative / in-range / oversized.
+- P3 (factories + `flatMap` copy wrappers): `parse` / `unsafeFrom` of a `NonEmptySet` (4,096 keys) rehashed all
+  keys, new set; of a `NonEmptyVec` copied; `NonEmptyVec(1).flatMap(f)` w/ `f: Int => IterableOnce[Int]` returning a
+  wrapped 131,072-elem vector = 609,848 B vs 1,656 B. Fix: `unwrapped` at factories, general `flatMap` (members +
+  `WithFilter`s), `collectionOf`, general `flatten`. Tests: identity reuse + 0 `hashCode` calls; allocation bound for
+  `flatMap`; each verified failing w/ unwrapping off (8,192 calls; 610,160 B).

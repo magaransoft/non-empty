@@ -141,7 +141,7 @@ final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends N
   infix def map[B](f: A => B): NonEmptySet[B] = new NonEmptySet(set.map(f))
 
   /** Each element to a collection, united: may be empty, so a plain `Set`. */
-  infix def flatMap[B](f: A => IterableOnce[B]): Set[B] = set.flatMap(f)
+  infix def flatMap[B](f: A => IterableOnce[B]): Set[B] = set.flatMap(element => unwrapped(f(element)))
 
   /** Each element to a non-empty set or vector, united: never empty. Their element type may be narrower than the
     * result's, as `Set#flatMap` allows.
@@ -332,12 +332,13 @@ object NonEmptySet {
     * elements or a `HashSet` is one already, and is kept, at `A` too when `A` is wider than the type it was built at:
     * it tests membership with `==`, which answers at any type. Anything else is rebuilt from its iterator. Not
     * `Set.from`: it also keeps a list set, which `Set(...)` never builds, and a map's key set, which tests membership
-    * with the map's own lookup; an `IntMap`'s throws `ClassCastException` on a key that is not an `Int`.
+    * with the map's own lookup; an `IntMap`'s throws `ClassCastException` on a key that is not an `Int`. A
+    * `NonEmptySet` or `NonEmptyVec` is read as the collection it wraps, so a non-empty set's own set is kept.
     */
-  private def setOf[A](elements: IterableOnce[A]): Set[A] = elements match {
+  private def setOf[A](elements: IterableOnce[A]): Set[A] = unwrapped(elements) match {
     // The element type cannot be tested at runtime, and need not be: equality answers at any type.
     case kept: (HashSet[?] | Set.Set1[?] | Set.Set2[?] | Set.Set3[?] | Set.Set4[?]) => kept.asInstanceOf[Set[A]]
-    case _                                                                          => Set.from(elements.iterator)
+    case other                                                                      => Set.from(other.iterator)
   }
 
   /** `set` as a non-empty set, unchecked: for this library's own code, where non-emptiness is already proven. */
@@ -373,7 +374,8 @@ object NonEmptySet {
   extension [A](elements: NonEmptySet[A]) {
 
     /** Every inner collection's elements, united: may be empty, so a plain `Set`. */
-    def flatten[B](using asIterable: A => IterableOnce[B]): Set[B] = elements.set.flatten
+    def flatten[B](using asIterable: A => IterableOnce[B]): Set[B] =
+      elements.set.flatMap(element => unwrapped(asIterable(element)))
 
     /** Rows to columns, in iteration order. Zero-width rows give no column, so the outer Set may be empty; every
       * column holds an element of each row, and there is a row, so each column is non-empty.
@@ -395,7 +397,8 @@ object NonEmptySet {
     infix def map[B](f: A => B): Set[B] = set.withFilter(predicate).map(f)
 
     // The standard view's own `flatMap`, so the only overload that keeps the JVM name.
-    infix def flatMap[B](f: A => IterableOnce[B]): Set[B] = set.withFilter(predicate).flatMap(f)
+    infix def flatMap[B](f: A => IterableOnce[B]): Set[B] =
+      set.withFilter(predicate).flatMap(element => unwrapped(f(element)))
 
     @targetName("flatMapNonEmptyIterableOnce")
     infix def flatMap[B](f: A => NonEmptyIterableOnce[B]): Set[B] =
