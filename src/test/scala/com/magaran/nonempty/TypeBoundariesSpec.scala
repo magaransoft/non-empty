@@ -225,6 +225,15 @@ class TypeBoundariesSpec extends AnyFunSpec with Matchers {
       selected shouldBe Set(rows.head).flatten(using select)
       val asSet: NonEmptySet[Int] => Iterable[Int] = _.toSet
       rows.toSet.transpose(using asSet) shouldBe Set(Set(1), Set(2))
+      // Rows of vectors in a set: toVector would give a NonEmptyVec of rows, which the nested extension takes again.
+      val vectorRows: NonEmptySet[NonEmptyVec[Int]]   = NonEmptySet(NonEmptyVec(1, 2))
+      val reversed: NonEmptyVec[Int] => Iterable[Int] = _.toVector.reverse
+      vectorRows.toSet.transpose(using reversed) shouldBe Set(Set(2), Set(1))
+      messages(
+        typeCheckErrors(
+          "NonEmptySet(NonEmptyVec(1, 2)).toVector.transpose(using (row: NonEmptyVec[Int]) => row.toVector.reverse)"
+        )
+      ) should include("Missing arguments for method apply in class NonEmptyVec")
     }
 
     it("flat-maps to any collection, with the element type alone or the expected type, as Set does (control)") {

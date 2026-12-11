@@ -52,9 +52,10 @@ within this design; reshape only on a register reopen fact.
    rows take NO explicit row conversion (`flatten[Int](using f)` → "Missing arguments for method apply"): nested
    extension wins on receiver; explicit `using` arg never switches overloads (probed: context clause on nested →
    type mismatch, not fallback); match type on `<:<` vs function stuck (`<:<` is a function). Documented: std
-   `flatten(using f)` = `flatMap(f)` (works, plain result), `toVector.transpose(using f)`. Rejected: drop nested
-   non-empty `flatten` / `transpose` (loses non-empty `rows.flatten`). Reopen only if: Scala resolves overloads on
-   explicit context args.
+   `flatten(using f)` = `flatMap(f)` (works, plain result), `toVector.transpose(using f)` on Vec /
+   `toSet.transpose(using f)` on Set (`NonEmptySet#toVector` = `NonEmptyVec` → nested extension again; round 5).
+   Rejected: drop nested non-empty `flatten` / `transpose` (loses non-empty `rows.flatten`). Reopen only if: Scala
+   resolves overloads on explicit context args.
 10. **`NonEmptySet#toSet`** → plain `set.toSet[B]` (std returns same instance). Rejected: two overloads (`toSet` +
     `toSet[B]`: selection on overloaded nullary result fails); `inline` `summonFrom` (needed only while sorted sets
     were kept; gone round 3); explicit `asInstanceOf` (std route vets it; one cast kept in lib, `setOf`).
@@ -301,3 +302,6 @@ Owner: auto mode w/ Jhin up to 10 re-reviews; stop on CLEAN, disagreement, or 10
   wrapped 131,072-elem vector = 609,848 B vs 1,656 B. Fix: `unwrapped` at factories, general `flatMap` (members +
   `WithFilter`s), `collectionOf`, general `flatten`. Tests: identity reuse + 0 `hashCode` calls; allocation bound for
   `flatMap`; each verified failing w/ unwrapping off (8,192 calls; 610,160 B).
+- P3 (README transpose workaround on sets): `rows.toVector.transpose(using f)` fails for `NonEmptySet` rows of
+  `NonEmptyVec` (`toVector` = `NonEmptyVec` → nested extension again). Fix: README names `toVector` on a Vec,
+  `toSet` on a Set; register 9 too. Control: Jhin's `NonEmptySet[NonEmptyVec]` case via `toSet` + pinned `toVector` error.
