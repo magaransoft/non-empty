@@ -278,7 +278,9 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
       val expectedArray: Vector[AnyVal]     = numbers.flatMap(_ => ints)
       widenedArrayTyped shouldBe vector.flatMap[AnyVal](_ => ints)
       expectedArray shouldBe widenedArrayTyped
-      val mixed                            = numbers.flatMap(number => if (number > 2) Array(number) else List.empty[Int])
+
+      val mixed = numbers.flatMap(number => if (number > 2) Array(number) else List.empty[Int])
+
       val mixedTyped: Vector[Int]          = mixed
       val mixedValues                      = numbers.flatMap[AnyVal](number => if (number > 2) Array(number) else Nil)
       val mixedValuesTyped: Vector[AnyVal] = mixedValues
@@ -357,6 +359,39 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
       fromLists.map(_.toVector) shouldBe Vector(Vector(1, 3), Vector(2, 4))
       val zeroWidth: Vector[NonEmptyVec[Int]] = NonEmptyVec(List.empty[Int]).transpose
       zeroWidth shouldBe empty
+    }
+
+    it("flattens and transposes rows of either non-empty kind, or both, as Vector does with any rows") {
+      val ofSets                                     = NonEmptyVec(NonEmptySet(1, 2), NonEmptySet(3, 4)).transpose
+      val ofSetsTyped: NonEmptyVec[NonEmptyVec[Int]] = ofSets
+      ofSetsTyped.map(_.toVector).toVector shouldBe Vector(Set(1, 2), Set(3, 4)).transpose
+      val bothKinds                                          = NonEmptyVec(NonEmptyVec(1, 2), NonEmptySet(3, 4))
+      val bothTransposed                                     = bothKinds.transpose
+      val bothTransposedTyped: NonEmptyVec[NonEmptyVec[Int]] = bothTransposed
+      bothTransposedTyped.map(_.toVector).toVector shouldBe Vector[Iterable[Int]](Vector(1, 2), Set(3, 4)).transpose
+      val bothFlattened                        = bothKinds.flatten
+      val bothFlattenedTyped: NonEmptyVec[Int] = bothFlattened
+      bothFlattenedTyped.toVector shouldBe Vector(1, 2, 3, 4)
+    }
+
+    it("transposes to a given or wider element type, and rows of different element types, as Vector does") {
+      // Strict equality has no CanEqual for AnyVal: the results are compared here only.
+      given CanEqual[AnyVal, AnyVal] = CanEqual.derived
+      import NonEmptyVecSpec.{ Item, Pen, Sheet }
+      val rows: NonEmptyVec[NonEmptyVec[Int]]                   = NonEmptyVec(NonEmptyVec(1, 2))
+      val explicitInts                                          = rows.transpose[Int]
+      val explicitIntsTyped: NonEmptyVec[NonEmptyVec[Int]]      = explicitInts
+      val explicitValues                                        = rows.transpose[AnyVal]
+      val explicitValuesTyped: NonEmptyVec[NonEmptyVec[AnyVal]] = explicitValues
+      val expectedValues: NonEmptyVec[NonEmptyVec[AnyVal]]      = rows.transpose
+      explicitIntsTyped.map(_.toVector).toVector shouldBe Vector(Vector(1), Vector(2))
+      explicitValuesTyped.map(_.toVector).toVector shouldBe Vector(Vector[AnyVal](1), Vector[AnyVal](2))
+      expectedValues.map(_.toVector).toVector shouldBe Vector(Vector[AnyVal](1), Vector[AnyVal](2))
+      val pens: NonEmptySet[Pen]                     = NonEmptySet(Pen("blue"))
+      val sheets: NonEmptySet[Sheet]                 = NonEmptySet(Sheet(4))
+      val items                                      = NonEmptyVec(pens, sheets).transpose
+      val itemsTyped: NonEmptyVec[NonEmptyVec[Item]] = items
+      itemsTyped.map(_.toVector).toVector shouldBe Vector(Vector[Item](Pen("blue"), Sheet(4)))
     }
 
     it("zips with a non-empty collection into a non-empty vector, with others into a Vector") {
@@ -511,7 +546,9 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
       val widenedArray                      = numbers.withFilter(_ > 2).flatMap[AnyVal](_ => ints)
       val widenedArrayTyped: Vector[AnyVal] = widenedArray
       widenedArrayTyped shouldBe Vector[AnyVal](7, 7)
-      val mixed                   = numbers.withFilter(_ > 1).flatMap(number => if (number > 2) Array(number) else List(-number))
+
+      val mixed = numbers.withFilter(_ > 1).flatMap(number => if (number > 2) Array(number) else List(-number))
+
       val mixedTyped: Vector[Int] = mixed
       mixedTyped shouldBe Vector(3, -2, 3)
     }

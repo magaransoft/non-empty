@@ -108,6 +108,10 @@ describe(numbers)          // does not compile
 describe(numbers.toVector) // fine
 ```
 
+Their one common parent is `NonEmptyCollection[A]`, a marker with no methods. It names "either non-empty collection"
+where both are accepted: the result of `flatMap`'s function, the argument of `zip`, and the rows that `flatten` and
+`transpose` read, which may be vectors, sets or both. Only these two types extend it.
+
 A `NonEmptySet` behaves as a set built by `Set(...)`, whatever it was built from: `parse` and `unsafeFrom` rebuild a
 sorted set, a list set or a map's key set into one. Its equality, hashing and membership use the elements' own `==`
 and `##`: one parsed from a case-insensitive sorted set that holds `"a"` does not contain `"A"`.

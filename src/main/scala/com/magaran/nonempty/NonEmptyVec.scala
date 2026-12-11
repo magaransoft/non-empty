@@ -19,7 +19,8 @@ import scala.reflect.ClassTag
   * A final class around a `Vector`, extending no collection trait: it is not a `Vector`, a `Seq` or an `Iterable`, so
   * a method that takes one of those receives `.toVector`, which is the wrapped vector itself, no copy. There is no
   * implicit conversion. The standard traits would bring the methods this type leaves out, and fix the result type of
-  * operators such as `:+` and `++`, which are final there, to a plain collection.
+  * operators such as `:+` and `++`, which are final there, to a plain collection. Its one parent is the marker class
+  * [[NonEmptyCollection]], which brings no method.
   *
   * Every public `Vector` method is a member of the same name, with the most precise result type the non-emptiness
   * allows. One that provably keeps an element returns a `NonEmptyVec` (`map`, `distinct`, `sortBy`, `appended`, ...);
@@ -30,7 +31,9 @@ import scala.reflect.ClassTag
   * `reduceLeftOption`, `reduceRightOption`. Deprecated `Vector` methods are not offered either.
   */
 @SerialVersionUID(1L)
-final class NonEmptyVec[+A] private (private[nonempty] val vector: Vector[A]) extends Serializable {
+final class NonEmptyVec[+A] private (private[nonempty] val vector: Vector[A]) extends NonEmptyCollection[A] {
+
+  private[nonempty] def elements: Iterable[A] = vector
 
   // Equality and rendering
 
@@ -129,17 +132,12 @@ final class NonEmptyVec[+A] private (private[nonempty] val vector: Vector[A]) ex
   /** Each element to a collection, concatenated in order: may be empty, so a plain `Vector`. */
   infix def flatMap[B](function: A => IterableOnce[B]): Vector[B] = vector.flatMap(function)
 
-  /** Each element to a non-empty vector, concatenated in order: never empty. */
-  @targetName("flatMapNonEmptyVec")
-  infix def flatMap[B](function: A => NonEmptyVec[B]): NonEmptyVec[B] =
-    new NonEmptyVec(vector.flatMap(element => function(element).vector))
-
-  /** Each element to a non-empty set, concatenated set by set: never empty. The sets' element type may be narrower
+  /** Each element to a non-empty vector or set, concatenated in order: never empty. Their element type may be narrower
     * than the result's, as `Vector#flatMap` allows.
     */
-  @targetName("flatMapNonEmptySet")
-  infix def flatMap[B](function: A => NonEmptySet[? <: B]): NonEmptyVec[B] =
-    new NonEmptyVec(vector.flatMap[B](element => function(element).set))
+  @targetName("flatMapNonEmptyCollection")
+  infix def flatMap[B](function: A => NonEmptyCollection[B]): NonEmptyVec[B] =
+    new NonEmptyVec(vector.flatMap(element => function(element).elements))
 
   // `Vector#flatMap` takes a function to `IterableOnce`, so Scala converts an array or a string the function returns,
   // branch by branch. An overloaded method converts no function result, so these two take them as `Vector#flatMap`'s
@@ -168,11 +166,8 @@ final class NonEmptyVec[+A] private (private[nonempty] val vector: Vector[A]) ex
   infix def tapEach[U](function: A => U): NonEmptyVec[A]          = new NonEmptyVec(vector.tapEach(function))
   def zipWithIndex: NonEmptyVec[(A, Int)]                         = new NonEmptyVec(vector.zipWithIndex)
 
-  /** Pairs up to the shorter side, which has an element too: never empty. */
-  infix def zip[B](that: NonEmptyVec[B]): NonEmptyVec[(A, B)] = new NonEmptyVec(vector.zip(that.vector))
-
-  /** Pairs up to the shorter side, which has an element too: never empty. */
-  infix def zip[B](that: NonEmptySet[? <: B]): NonEmptyVec[(A, B)] = new NonEmptyVec(vector.zip[B](that.set))
+  /** Pairs up to the shorter side, a non-empty vector or set, which has an element too: never empty. */
+  infix def zip[B](that: NonEmptyCollection[B]): NonEmptyVec[(A, B)] = new NonEmptyVec(vector.zip(that.elements))
 
   /** Pairs up to the shorter side, which may be empty. */
   infix def zip[B](that: IterableOnce[B]): Vector[(A, B)] = vector.zip(that)
@@ -392,29 +387,21 @@ object NonEmptyVec {
   // only in a context parameter are ambiguous. So they are extensions on the receivers they serve, found here, in the
   // companion. The class declares no member of either name, which would hide them.
 
-  // A vector of non-empty vectors keeps both levels non-empty.
-  extension [B](nested: NonEmptyVec[NonEmptyVec[B]]) {
+  // A vector of non-empty collections keeps both levels non-empty. The inner collections may be vectors, sets or both,
+  // of different element types: a set of a narrower type is a `NonEmptyCollection` of the wider one, as
+  // `Vector#flatten` reads any inner collection as an `IterableOnce[B]`.
+  extension [B](nested: NonEmptyVec[NonEmptyCollection[B]]) {
 
-    /** Every inner vector's elements, in order: never empty, since each inner vector has one. Takes the element type,
-      * as `Vector#flatten` does.
+    /** Every inner collection's elements, in order: never empty, since each inner collection has one. Takes the
+      * element type, as `Vector#flatten` does.
       */
-    def flatten[C >: B]: NonEmptyVec[C] = new NonEmptyVec(nested.vector.flatMap(_.vector))
+    def flatten[C >: B]: NonEmptyVec[C] = new NonEmptyVec(nested.vector.flatMap[C](_.elements))
 
-    /** Rows to columns. Every row must have the same length, as `Vector#transpose` requires. */
-    def transpose: NonEmptyVec[NonEmptyVec[B]] =
-      new NonEmptyVec(nested.vector.map(_.vector).transpose.map(new NonEmptyVec(_)))
-  }
-
-  // A vector of non-empty sets flattens to a non-empty vector too. Its sets may hold different element types: sets are
-  // invariant, so a vector of a `NonEmptySet[Pen]` and a `NonEmptySet[Sheet]` holds sets of a bounded wildcard type,
-  // which the wildcard accepts, as `Vector#flatten` accepts any set it can read as an `IterableOnce[B]`.
-  extension [B](nested: NonEmptyVec[NonEmptySet[? <: B]]) {
-
-    /** Every inner set's elements, set by set, in order: never empty, since each inner set has one. Takes the element
-      * type, as `Vector#flatten` does.
+    /** Rows to columns, as non-empty vectors whatever the rows' kind, as `Vector#transpose` gives vectors. Every row
+      * must have the same size, as `Vector#transpose` requires. Takes the element type, as `Vector#transpose` does.
       */
-    @targetName("flattenNonEmptySets")
-    def flatten[C >: B]: NonEmptyVec[C] = new NonEmptyVec(nested.vector.flatMap[C](_.set))
+    def transpose[C >: B]: NonEmptyVec[NonEmptyVec[C]] =
+      new NonEmptyVec(nested.vector.transpose[C](using _.elements).map(new NonEmptyVec(_)))
   }
 
   extension [A](elements: NonEmptyVec[A]) {
@@ -445,13 +432,9 @@ object NonEmptyVec {
     // The standard view's own `flatMap`, so the only overload that keeps the JVM name.
     infix def flatMap[B](function: A => IterableOnce[B]): Vector[B] = vector.withFilter(predicate).flatMap(function)
 
-    @targetName("flatMapNonEmptyVec")
-    infix def flatMap[B](function: A => NonEmptyVec[B]): Vector[B] =
-      vector.withFilter(predicate).flatMap(element => function(element).vector)
-
-    @targetName("flatMapNonEmptySet")
-    infix def flatMap[B](function: A => NonEmptySet[? <: B]): Vector[B] =
-      vector.withFilter(predicate).flatMap[B](element => function(element).set)
+    @targetName("flatMapNonEmptyCollection")
+    infix def flatMap[B](function: A => NonEmptyCollection[B]): Vector[B] =
+      vector.withFilter(predicate).flatMap(element => function(element).elements)
 
     @targetName("flatMapArrayOrCollection")
     infix def flatMap[B](function: A => Array[? <: B] | IterableOnce[B]): Vector[B] =

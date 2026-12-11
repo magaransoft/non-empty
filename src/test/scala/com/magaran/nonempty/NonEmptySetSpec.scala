@@ -474,6 +474,39 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       wide.transpose.map(_.toSet).toSet shouldBe Set(Set(1, 2), Set(3, 4)).transpose
     }
 
+    it("flattens and transposes rows of either non-empty kind, or both, as Set does with any rows") {
+      val ofVectors                                     = NonEmptySet(NonEmptyVec(1, 2)).transpose
+      val ofVectorsTyped: NonEmptySet[NonEmptySet[Int]] = ofVectors
+      ofVectorsTyped.map(_.toSet).toSet shouldBe Set(Vector(1, 2)).transpose
+      val bothKinds                                          = NonEmptySet(NonEmptySet(1, 2), NonEmptyVec(3, 4))
+      val bothTransposed                                     = bothKinds.transpose
+      val bothTransposedTyped: NonEmptySet[NonEmptySet[Int]] = bothTransposed
+      bothTransposedTyped.map(_.toSet).toSet shouldBe Set[Iterable[Int]](Set(1, 2), Vector(3, 4)).transpose
+      val bothFlattened                        = bothKinds.flatten
+      val bothFlattenedTyped: NonEmptySet[Int] = bothFlattened
+      bothFlattenedTyped.toSet shouldBe Set(1, 2, 3, 4)
+    }
+
+    it("transposes to a given or wider element type, and rows of different element types, as Set does") {
+      // Strict equality has no CanEqual for AnyVal: the results are compared here only.
+      given CanEqual[AnyVal, AnyVal] = CanEqual.derived
+      import NonEmptySetSpec.{ Item, Pen, Sheet }
+      val rows: NonEmptySet[NonEmptySet[Int]]                   = NonEmptySet(NonEmptySet(1, 2))
+      val explicitInts                                          = rows.transpose[Int]
+      val explicitIntsTyped: NonEmptySet[NonEmptySet[Int]]      = explicitInts
+      val explicitValues                                        = rows.transpose[AnyVal]
+      val explicitValuesTyped: NonEmptySet[NonEmptySet[AnyVal]] = explicitValues
+      val expectedValues: NonEmptySet[NonEmptySet[AnyVal]]      = rows.transpose
+      explicitIntsTyped.map(_.toSet).toSet shouldBe Set(Set(1), Set(2))
+      explicitValuesTyped.map(_.toSet).toSet shouldBe Set(Set[AnyVal](1), Set[AnyVal](2))
+      expectedValues.map(_.toSet).toSet shouldBe Set(Set[AnyVal](1), Set[AnyVal](2))
+      val pens: NonEmptySet[Pen]                     = NonEmptySet(Pen("blue"))
+      val sheets: NonEmptySet[Sheet]                 = NonEmptySet(Sheet(4))
+      val items                                      = NonEmptySet(pens, sheets).transpose
+      val itemsTyped: NonEmptySet[NonEmptySet[Item]] = items
+      itemsTyped.map(_.toSet).toSet shouldBe Set(Set[Item](Pen("blue"), Sheet(4)))
+    }
+
     it("zips with a non-empty collection into a non-empty set, with others into a Set") {
       val withSet: NonEmptySet[(Int, String)] = NonEmptySet(1).zip(NonEmptySet("a"))
       withSet.toSet shouldBe Set((1, "a"))
@@ -623,7 +656,9 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       val widenedArray                   = numbers.withFilter(_ > 2).flatMap[AnyVal](_ => ints)
       val widenedArrayTyped: Set[AnyVal] = widenedArray
       widenedArrayTyped shouldBe Set[AnyVal](7)
-      val mixed                = numbers.withFilter(_ > 1).flatMap(number => if (number > 2) Array(number) else List(-number))
+
+      val mixed = numbers.withFilter(_ > 1).flatMap(number => if (number > 2) Array(number) else List(-number))
+
       val mixedTyped: Set[Int] = mixed
       mixedTyped shouldBe Set(3, -2)
     }

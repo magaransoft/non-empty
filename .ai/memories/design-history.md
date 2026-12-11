@@ -150,3 +150,15 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   but its `flatten` sees rows via covariant `IterableOnce[B]`. Owner: wildcard receivers on set-inner `flatten`
   (outer `NonEmptySet` wildcard too: invariant). Probed full extension set under app options. `transpose` split to own
   block on old receiver (round-3 thread on `transpose` receivers follows).
+- Marker `NonEmptyCollection` (owner, mid round 3): owner asked if common trait over both types simplifies gaps
+  (flatMap / zip / flatten / transpose all per inner kind, each round found kind or subtype missing). Probed model:
+  one `flatMap` + one `zip` overload, one nested receiver block per companion, covers both kinds, mixed kinds in one
+  outer (`NonEmptySet(NonEmptySet(1), NonEmptyVec(2)).flatten`, std `Set(Set(1), Vector(2)).flatten` works), mixed
+  subtypes. Owner: marker only, named `NonEmptyCollection` (not `NonEmptyIterableOnce`: re-iterable, no `IterableOnce`
+  API). Plain trait leaked (outside code defines `elements` publicly → compiles); `sealed` = same file only. Owner:
+  abstract class + package-private ctor (rejected: sealed trait + one ~900-line file for all three).
+- P2 (`transpose` gaps): `NonEmptyVec[NonEmptySet]` / `NonEmptySet[NonEmptyVec]` rows had no extension (std
+  `Vector(Set(1, 2)).transpose` works); same-kind `transpose` had no type param → `transpose[Int]` failed; no widening
+  to `NonEmptySet[NonEmptySet[AnyVal]]`. Fix via marker: `transpose[C >: B]` on one nested receiver per outer, columns
+  of outer kind (std `CC[CC[B]]`); Vec rows read in place too. Replaced finding-above wildcard receivers
+  (`NonEmptySet[? <: NonEmptySet[? <: B]]`, `NonEmptyVec[NonEmptySet[? <: B]]`) + per-kind `flatMap` / `zip`.

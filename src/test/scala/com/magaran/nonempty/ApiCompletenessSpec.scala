@@ -39,11 +39,9 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
     * or a string, which the standard `flatMap` takes through a conversion that no overloaded method applies.
     */
   private val extraOverloads: Map[String, String] = Map(
-    "zip(com.magaran.nonempty.NonEmptyVec[_])" -> "zipping with a non-empty collection gives a non-empty result",
-    "zip(com.magaran.nonempty.NonEmptySet[_])" -> "zipping with a non-empty collection gives a non-empty result",
-    "flatMap(scala.Function1[_,com.magaran.nonempty.NonEmptyVec[_]])" ->
-      "flat-mapping to non-empty collections gives a non-empty result",
-    "flatMap(scala.Function1[_,com.magaran.nonempty.NonEmptySet[_]])" ->
+    "zip(com.magaran.nonempty.NonEmptyCollection[_])" ->
+      "zipping with a non-empty collection gives a non-empty result",
+    "flatMap(scala.Function1[_,com.magaran.nonempty.NonEmptyCollection[_]])" ->
       "flat-mapping to non-empty collections gives a non-empty result",
     "flatMap(scala.Function1[_,scala.Array[_] | scala.collection.IterableOnce[_]])" ->
       "the standard flatMap converts an array result, on any branch, which an overloaded method cannot",
@@ -87,6 +85,12 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
       ApiSurface.notInfixExtensions[NonEmptySet.type] shouldBe empty
       ApiSurface.notInfixMembers[NonEmptyVec.WithFilter[Any]] shouldBe empty
       ApiSurface.notInfixMembers[NonEmptySet.WithFilter[Any]] shouldBe empty
+    }
+  }
+
+  describe("NonEmptyCollection") {
+    it("stays a marker: it brings no public method to either type") {
+      ApiSurface.publicMethods[NonEmptyCollection[ApiSurface.Element]] shouldBe empty
     }
   }
 

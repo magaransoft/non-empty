@@ -18,7 +18,8 @@ pre-1.0. Coordinates `com.magaran:non-empty_3`, pkg `com.magaran.nonempty`.
 ## Map
 
 - `src/main/scala/com/magaran/nonempty/` — `NonEmptyVec.scala`, `NonEmptySet.scala`: final class (every member,
-  `Serializable` only) + companion (constructors, `CanEqual`, `flatten` / `transpose` extensions, `WithFilter`).
+  parent = marker only) + companion (constructors, `CanEqual`, `flatten` / `transpose` extensions, `WithFilter`).
+  `NonEmptyCollection.scala`: marker abstract class over both (no public member; one signature takes either kind).
 - `src/test/scala/com/magaran/nonempty/` — `NonEmptyVecSpec` / `NonEmptySetSpec` (behavior vs std, result types
   ascribed, un-ascribed `val`s checked by assignment, serialization round trip); `ApiCompletenessSpec` + `ApiSurface`
   macro (std API vs members + companion extensions, exclusions w/ reasons); `TypeBoundariesSpec` (removed methods, no

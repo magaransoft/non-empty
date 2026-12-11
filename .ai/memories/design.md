@@ -5,20 +5,28 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
 
 ## Types
 
-- `final class NonEmptyVec[+A] private (private[nonempty] val vector: Vector[A]) extends Serializable`;
-  `final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends Serializable`
+- `final class NonEmptyVec[+A] private (private[nonempty] val vector: Vector[A]) extends NonEmptyCollection[A]`;
+  `final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends NonEmptyCollection[A]`
   (invariant, like `Set`). One wrapper object per value.
+- `NonEmptyCollection[+A]` (owner, PR #2 round 3) = MARKER, own file: `abstract class NonEmptyCollection[+A]
+  private[nonempty] () extends Serializable`, one member `private[nonempty] def elements: Iterable[A]` (wrapped
+  vector / set). NO public member, ever (owner: "just a marker"; `ApiCompletenessSpec` pins empty surface). Purpose:
+  one signature takes either kind, any elem subtype (covariant, as `Iterable` over invariant `Set`): `flatMap`, `zip`,
+  nested `flatten` / `transpose`. Abstract class, NOT trait: `sealed` = same file only → both types + companions in
+  one ~900-line file (owner: no); plain trait → outside code defines `elements` publicly (probed: compiles) → empty
+  inner → broken invariant. Package-private ctor → outside subclass / abstract subclass / anonymous instance = compile
+  err (probed).
 - `NonEmptySet` = behavior of `Set(...)` (owner, PR #2 round 3: "must match the behavior of scala Sets created with
   Set.apply"). Wraps ONLY what `Set(...)` builds: `Set1`-`Set4` / `HashSet`. `parse` / `unsafeFrom` rebuild rest
   (sorted, custom equality, `ListSet`, map key sets) → equality, `##`, membership = elements' `==` / `##`, equal sets
   equal hashes. Std ops on those types give those types → invariant holds w/o per-op check.
 - Scala callers only (owner, round 3). JVM-public ctor, `assumeNonEmpty` static forwarders, Java deserialization =
   NOT checked for emptiness. No Java-side guards.
-- Extends NO collection trait: not `Vector` / `Seq` / `Set` / `Iterable` / `IterableOnce` / function subtype (owner,
-  PR #2 round 2). Why: std ops traits make `:+` / `+:` / `++` (Seq / Iterable) + Set `+` / `++` / `union` / `|`
-  FINAL → result stuck at plain `CC[B]` / `C`, can't narrow; `IterableOnce` companion's deprecated
+- Extends NO collection trait, only own marker: not `Vector` / `Seq` / `Set` / `Iterable` / `IterableOnce` / function
+  subtype (owner, PR #2 round 2). Why: std ops traits make `:+` / `+:` / `++` (Seq / Iterable) + Set `+` / `++` /
+  `union` / `|` FINAL → result stuck at plain `CC[B]` / `C`, can't narrow; `IterableOnce` companion's deprecated
   `IterableOnceExtensionMethods` re-exposes `isEmpty` / `nonEmpty` / `reduce*Option` (owner: removed = gone, not even
-  deprecated). `Serializable` = marker, no methods; values serialize as the opaque ones (std instances) did.
+  deprecated). `Serializable` via marker, no methods; values serialize as the opaque ones (std instances) did.
 - `equals` = same type + same elements (wrapped's equality); never equal to plain `Vector` / `Set` (symmetric: std
   `Seq` / `Set` equality rejects non-collections). `hashCode()` = wrapped's. `toString()` = `NonEmptyVec(1, 2)` /
   `NonEmptySet(1, 2)`.
@@ -34,7 +42,7 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
   - mixed: outer may be empty, inner provably not → plain outer of non-empty (`transpose` of plain rows:
     `Vector[NonEmptyVec[B]]` / `Set[NonEmptySet[B]]`, each column has one element per row).
 - Extra overloads, only where they improve result type (names + shapes stay std's): `flatMap` + `WithFilter#flatMap`
-  per inner kind, `zip(NonEmptyVec | NonEmptySet)`, receiver-nested `flatten` / `transpose` (extensions, below).
+  to `NonEmptyCollection`, `zip(NonEmptyCollection)`, receiver-nested `flatten` / `transpose` (extensions, below).
 - Removed (meaningless on non-empty) → plain omission → "not a member" compile err: `isEmpty`, `nonEmpty`,
   `headOption`, `lastOption`, `maxOption`, `minOption`, `maxByOption`, `minByOption`, `reduceOption`,
   `reduceLeftOption`, `reduceRightOption`. Nothing re-exposes them (no `IterableOnce`, no `Conversion`).
@@ -79,9 +87,9 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
 
 - Members → overloads on a lambda's result type resolve w/o expected type: `A` fixed by class → lambda pre-typed
   (un-ascribed `val x = nev.flatMap(...)`, 2-generator `for`). Same erasure → `@targetName`.
-- `flatMap` overloads: `A => IterableOnce[B]` → plain; `A => NonEmptyVec[B]` + `A => NonEmptySet[? <: B]` → non-empty;
-  `A => Array[? <: B] | IterableOnce[B]` + `[B >: Char](A => String)` → plain. Wildcard on invariant `NonEmptySet`
-  inner / `Array` → widens by expected type (`val all: NonEmptySet[Animal] = nes.flatMap(_ => dogs)`) + explicit
+- `flatMap` overloads: `A => IterableOnce[B]` → plain; `A => NonEmptyCollection[B]` → non-empty (either kind;
+  covariance widens by expected type: `val all: NonEmptySet[Animal] = nes.flatMap(_ => dogs)`); `A => Array[? <: B] |
+  IterableOnce[B]` + `[B >: Char](A => String)` → plain. Wildcard on invariant `Array` → explicit
   `flatMap[AnyVal](_ => ints)`; explicit `flatMap[B]` = std's form. `B >: Char` → `flatMap[Char]` + `Set[AnyVal]`
   expected. Union + `String` overloads needed: overloaded method → Scala converts no lambda result (std's single
   `IterableOnce` signature converts branch by branch). Union = arrays alone + mixed branches (`if (c) Array(n) else
@@ -90,16 +98,17 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
   never rely on implicit conversion. Non-collection → "None of the overloaded alternatives of method flatMap" (pinned).
 - `flatten` / `transpose` = ONLY extensions in lib, in companion: result depends on element type; member overloads
   differing only in a context param → "Ambiguous overload" (probed: `using` + `implicit` alike). Class declares NO
-  member of either name (would hide them). Nested receivers (`NonEmptyX[NonEmptyVec[B]]`,
-  `NonEmptyX[NonEmptySet[B]]`) → non-empty, `flatten[C >: B]` (std's explicit `flatten[B]` + widening past invariant
-  inner). Set-inner `flatten` receivers = wildcards: `NonEmptySet[? <: NonEmptySet[? <: B]]`,
-  `NonEmptyVec[NonEmptySet[? <: B]]` → rows of different elem subtypes (`NonEmptySet(pens, sheets)` = rows of
-  `NonEmptySet[? >: Pen & Sheet <: Pen | Sheet]`) flatten, as std via covariant `IterableOnce` view. General receiver
-  → plain, evidence `A => IterableOnce[B]` / `A => Iterable[B]`. Companion `apply` safe:
-  no extension named `apply` (old trap: extension `apply(index)` in companion → `NonEmptyVec(inner)(1)` curried).
+  member of either name (would hide them). Nested receiver = ONE block per outer: `NonEmptyVec[NonEmptyCollection[B]]`,
+  `NonEmptySet[? <: NonEmptyCollection[B]]` (outer wildcard = own invariance: `NonEmptySet(pens, sheets)` = rows of
+  `NonEmptySet[? >: Pen & Sheet <: Pen | Sheet]`) → inner of either kind, both, mixed elem subtypes (as std reads any
+  row via covariant `IterableOnce` / `Iterable`). `flatten[C >: B]` / `transpose[C >: B]` → non-empty (std's explicit
+  type arg + widening past invariant inner). `transpose` columns = OUTER kind (std `CC[CC[B]]`), rows read in place
+  (`transpose[C](using _.elements)`, no intermediate collection of rows). General receiver → plain, evidence
+  `A => IterableOnce[B]` / `A => Iterable[B]`. Companion `apply` safe: no extension named `apply` (old trap: extension
+  `apply(index)` in companion → `NonEmptyVec(inner)(1)` curried).
 - Right-assoc `+:` / `++:` = members (right operand's: `x +: nev` = `nev.+:(x)`). Widen like Vector: `"zero" +:
   numbers` = `NonEmptyVec[Any]`.
-- `zip(NonEmptySet[? <: B])` wildcard: same widening reason as `flatMap`.
+- `zip(NonEmptyCollection[B])`: either kind, covariance widens, as `flatMap`.
 - `lazyZip` → cast `LazyZip2[A, B, vector.type]` → `LazyZip2[A, B, Vector[A]]` (`Set[A]`): std `this.type` source =
   wrapped instance → `lazyZip(...).map` rebuilds as std collection. Vec: `Vector[A @uncheckedVariance]` (`LazyZip2`
   invariant in source, `A` covariant; source only read + is a `Vector[A]` by Vector covariance). Only cast + only
@@ -109,7 +118,7 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
 - `for ... yield` keeps non-empty type (members `map` / `flatMap`). Guard → `withFilter` → own
   `NonEmptyVec.WithFilter[+A]` / `NonEmptySet.WithFilter[A]` EXTENDS std `scala.collection.WithFilter[A, Vector |
   Set]` (std type + `Serializable`, `@SerialVersionUID(1L)`; PR #2 review) → plain results. Its `flatMap`: std's
-  `IterableOnce` one keeps JVM name `flatMap`; non-empty inner (either kind) + `Array`-or-collection union + `String`
+  `IterableOnce` one keeps JVM name `flatMap`; `NonEmptyCollection` + `Array`-or-collection union + `String`
   overloads `@targetName`. Same one allocation per guard as std.
 - Specs assert result types on un-ascribed `val`s too (`val x = ...; val typed: T = x`): ascribed-only specs hid an
   overload ambiguity once.
@@ -128,9 +137,9 @@ entry per overload, arity AND type args (`flatMap(scala.Function1[_,java.lang.St
 `flatMap(scala.Function1[_,scala.collection.IterableOnce[_]])`); dropping type args once collapsed overloads + hid the
 extra `flatMap`s (PR #2 review). `isPublic` = one check for both readers: qualified-private (`private[nonempty]`)
 forwarder never counts as offered. `ApiCompletenessSpec`: std − offered − excluded = empty; offered − std = listed
-extras exactly (`zip` NonEmptyVec / NonEmptySet, `flatMap` to NonEmptyVec / NonEmptySet / Array-or-collection union /
-String, reasons); exclusions all real + not offered; companion extensions = `{flatten,
-transpose}`. `equals` / `hashCode()` / `toString()` declared both sides → offered. Fixtures: 2 unary overloads, 1
-forwarded → other missing; 2 `List[String]` / `List[Int]` overloads, 1 forwarded → other missing; package-private
-forwarders → nothing offered. Macro traps: `Symbol.info` = `@experimental` → use `owner.memberType(symbol)`; `Symbol
-==` needs local `CanEqual`.
+extras exactly (`zip` NonEmptyCollection, `flatMap` to NonEmptyCollection / Array-or-collection union / String,
+reasons); exclusions all real + not offered; companion extensions = `{flatten, transpose}`; `NonEmptyCollection`
+public surface = empty. `equals` / `hashCode()` / `toString()` declared both sides → offered. Fixtures: 2 unary
+overloads, 1 forwarded → other missing; 2 `List[String]` / `List[Int]` overloads, 1 forwarded → other missing;
+package-private forwarders → nothing offered. Macro traps: `Symbol.info` = `@experimental` → use
+`owner.memberType(symbol)`; `Symbol ==` needs local `CanEqual`.

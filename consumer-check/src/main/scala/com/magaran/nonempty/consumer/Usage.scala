@@ -68,6 +68,15 @@ object Usage {
   def rolesThenAges(roles: NonEmptySet[String], ages: NonEmptySet[Int]): NonEmptyVec[Any] =
     NonEmptyVec(roles, ages).flatten
 
+  def rolesByRank(rankedRoles: NonEmptyVec[NonEmptySet[String]]): NonEmptyVec[NonEmptyVec[String]] =
+    rankedRoles.transpose
+
+  def namesByPosition(teams: NonEmptySet[NonEmptyVec[User]]): NonEmptySet[NonEmptySet[Any]] =
+    teams.transpose[Any]
+
+  def everyRoleAndName(roles: NonEmptySet[String], names: NonEmptyVec[String]): NonEmptySet[String] =
+    NonEmptySet(roles, names).flatten
+
   def adultRolesWidened(users: NonEmptyVec[User], rolesOf: User => NonEmptySet[String]): Set[Any] =
     for {
       user <- users.toSet if user.age >= 18
