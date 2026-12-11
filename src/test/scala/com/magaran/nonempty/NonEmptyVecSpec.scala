@@ -154,6 +154,20 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
       val patched: Vector[Int] = numbers.patch(0, Nil, 4)
       patched shouldBe empty
     }
+
+    it("stays non-empty when patching in a non-empty vector or set, whose elements are all inserted") {
+      val replaced                        = NonEmptyVec(1, 2).patch(0, NonEmptyVec(9), 2)
+      val replacedTyped: NonEmptyVec[Int] = replaced
+      replacedTyped.toVector shouldBe Vector(9)
+      val fromSet: NonEmptyVec[Int] = numbers.patch(1, NonEmptySet(7), 1)
+      fromSet.toVector shouldBe vector.patch(1, Set(7), 1)
+      for {
+        from     <- List(-3, 0, 2, 4, 9)
+        replaced <- List(-1, 0, 2, 4, 9)
+      } {
+        numbers.patch(from, NonEmptyVec(7, 8), replaced).toVector shouldBe vector.patch(from, Vector(7, 8), replaced)
+      }
+    }
   }
 
   describe("transforming") {

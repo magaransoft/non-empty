@@ -132,6 +132,12 @@ final class NonEmptyVec[+A] private (private[nonempty] val vector: Vector[A]) ex
   infix def patch[B >: A](from: Int, other: IterableOnce[B], replaced: Int): Vector[B] =
     vector.patch(from, unwrapped(other), replaced)
 
+  /** Replaces with a non-empty vector or set, whose elements are all inserted, whatever `from` and `replaced` remove:
+    * never empty.
+    */
+  infix def patch[B >: A](from: Int, other: NonEmptyIterableOnce[B], replaced: Int): NonEmptyVec[B] =
+    new NonEmptyVec(vector.patch(from, other.elements, replaced))
+
   // Transforming: one result per element, or a reordering, keeps the vector non-empty
 
   infix def map[B](f: A => B): NonEmptyVec[B] = new NonEmptyVec(vector.map(f))

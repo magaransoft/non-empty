@@ -168,7 +168,10 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
         .refusedMethods[NonEmptyVec[ApiSurface.Element]] ++
         ApiSurface.extensionMethods[NonEmptyVec.type]
     val excluded = meaningless ++ plumbing + ("className" -> "the name toString prints, not an operation")
-    val extras   = extraOverloads
+    val extras = extraOverloads + (
+      "patch[_](scala.Int,com.magaran.nonempty.NonEmptyIterableOnce[_],scala.Int)" ->
+        "patching in a non-empty collection gives a non-empty result: its elements are all inserted"
+    )
 
     it("declares only flatten and transpose as extension methods, in its companion") {
       ApiSurface.extensionMethods[NonEmptyVec.type] shouldBe Set("flatten[_]", "transpose[_]")

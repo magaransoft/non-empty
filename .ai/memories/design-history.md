@@ -287,3 +287,12 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   `foldLeft` = deprecated extensions (fail under `-Werror`; probed); class docs still said "no collection trait" /
   marker "brings no method". Owner: messages name member + `iterator.X` form for the marker; docs rewritten. Pins +
   control (real calls in `TypeBoundariesSpec`, which compiles w/ `-deprecation -Werror`).
+
+## 2026-12-11 — PR #2 review, round 5 (Jhin, auto mode)
+
+Owner: auto mode w/ Jhin up to 10 re-reviews; stop on CLEAN, disagreement, or 10 w/o CLEAN.
+
+- P2 (`patch` w/ non-empty replacement): `NonEmptyVec(1, 2).patch(0, NonEmptyVec(9), 2)` typed `Vector`; replacement
+  elements always inserted → never empty. Fix: `patch[B >: A](from, other: NonEmptyIterableOnce[B], replaced):
+  NonEmptyVec[B]` (no `@targetName`: erasure differs), Vec-only gate extra (Set has no `patch`). Only method where a
+  non-empty ARG (not receiver) guarantees the result. Tests vs `Vector.patch`: negative / in-range / oversized.
