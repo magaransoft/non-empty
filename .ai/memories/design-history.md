@@ -68,3 +68,8 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   (3) helper value class w/ overloaded `apply` → infix call warns; (4) owner asked match type → inside companion =
   illegal alias pattern (SIP-56), outside → opaque not provably disjoint → stuck past first case. Owner chose (1).
   Cross-kind nested `flatten` + `WithFilter#flatMap` overloads added (members / no-arg → no ambiguity).
+- P3 (explicit ordering): `nev.sorted(Ordering.Int.reverse)` → "Required: Int" (sorted, then `apply(index)`),
+  `nes.max(ordering)` → "does not take more parameters"; std `Vector#sorted(ordering)` compiles. Probe: 3.9 warns on
+  std form ("Implicit parameters should be provided with a `using` clause") → err under app `-Werror` → apps already
+  spell `using`. Owner: README `using` example + specs. Rejected: `implicit` clauses mirroring std (`-source:future`
+  rejects `implicit` params).

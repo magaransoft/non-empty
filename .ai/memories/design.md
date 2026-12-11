@@ -90,6 +90,9 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
   guard + non-empty generator wouldn't compile (PR #2 review). Same one allocation per guard as std.
 - Specs assert result types on un-ascribed `val`s too (`val x = ...; val typed: T = x`): ascribed-only specs hid the
   `flatMap` ambiguity.
+- Context params = `using` clauses (std: `implicit`). Explicit arg w/o `using` → std warns (3.9, err under app
+  `-Werror`), ours fails: `nev.sorted(ord)` = index the sorted vector ("Required: Int"). README documents `using`
+  spelling, specs cover it. NEVER `implicit` clauses to mimic std: `-source:future` rejects them.
 - Never add `Conversion` back: ambiguity vs extensions (`head`, `filter`, `toVector`) + removed methods reachable
   again through it.
 

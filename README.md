@@ -64,6 +64,17 @@ for (number <- numbers if number > 1; role <- roles) yield (number, role) // Vec
 numbers.flatMap(number => number + 1)                       // does not compile: Int is not a collection
 ```
 
+An explicit `Ordering`, `Numeric` or other context argument is passed with `using`, as Scala 3 expects for the
+standard collections too:
+
+```scala
+numbers.sorted(using Ordering.Int.reverse) // NonEmptyVec[Int]: 3, 2, 1
+numbers.max(using Ordering.Int.reverse)    // 1
+```
+
+Without `using`, `Vector#sorted(ordering)` only warns, but `numbers.sorted(ordering)` does not compile: it reads as
+indexing the sorted vector.
+
 Methods whose answer is fixed on a non-empty collection are not offered, so calling one is a compile error:
 `isEmpty`, `nonEmpty`, `headOption`, `lastOption`, `maxOption`, `minOption`, `maxByOption`, `minByOption`,
 `reduceOption`, `reduceLeftOption`, `reduceRightOption`. Use `head`, `max`, `reduce` and the rest instead.

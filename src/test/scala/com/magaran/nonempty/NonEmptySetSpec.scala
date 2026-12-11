@@ -405,6 +405,17 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
     }
   }
 
+  describe("explicit context arguments") {
+    it("are passed with using, as the standard collections take them under Scala 3") {
+      val descending = Ordering.Int.reverse
+      numbers.max(using descending) shouldBe set.max(using descending)
+      numbers.min(using descending) shouldBe set.min(using descending)
+      numbers.maxBy(number => number % 3)(using descending) shouldBe set.maxBy(number => number % 3)(using descending)
+      numbers.minBy(number => number % 3)(using descending) shouldBe set.minBy(number => number % 3)(using descending)
+      numbers.sum(using Numeric.IntIsIntegral) shouldBe set.sum(using Numeric.IntIsIntegral)
+    }
+  }
+
   describe("querying") {
     it("answers as Set does") {
       numbers.count(_ > 1) shouldBe 2

@@ -403,6 +403,25 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
     }
   }
 
+  describe("explicit context arguments") {
+    it("are passed with using, as the standard collections take them under Scala 3") {
+      val descending                 = Ordering.Int.reverse
+      val sorted: NonEmptyVec[Int]   = numbers.sorted(using descending)
+      val sortedBy: NonEmptyVec[Int] = numbers.sortBy(number => number % 2)(using descending)
+      sorted.toVector shouldBe vector.sorted(using descending)
+      sortedBy.toVector shouldBe vector.sortBy(number => number % 2)(using descending)
+      numbers.max(using descending) shouldBe vector.max(using descending)
+      numbers.min(using descending) shouldBe vector.min(using descending)
+      numbers.maxBy(number => number % 3)(using descending) shouldBe vector.maxBy(number => number % 3)(
+        using descending
+      )
+      numbers.minBy(number => number % 3)(using descending) shouldBe vector.minBy(number => number % 3)(
+        using descending
+      )
+      numbers.sum(using Numeric.IntIsIntegral) shouldBe vector.sum(using Numeric.IntIsIntegral)
+    }
+  }
+
   describe("querying") {
     it("answers as Vector does") {
       numbers.count(_ == 3) shouldBe 2
