@@ -155,6 +155,17 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
       patched shouldBe empty
     }
 
+    it("patches in a replacement that is an array or a string on some branches, as Vector does") {
+      val flag                          = numbers.head > 0
+      val mixed                         = numbers.patch(0, if (flag) Array(7) else List(8), 1)
+      val mixedTyped: Vector[Int]       = mixed
+      val letters                       = NonEmptyVec('a', 'b')
+      val withString                    = letters.patch(0, if (flag) "xy" else List('z'), 1)
+      val withStringTyped: Vector[Char] = withString
+      mixedTyped shouldBe vector.patch(0, if (flag) Array(7) else List(8), 1)
+      withStringTyped shouldBe Vector('a', 'b').patch(0, if (flag) "xy" else List('z'), 1)
+    }
+
     it("stays non-empty when patching in a non-empty vector or set, whose elements are all inserted") {
       val replaced                        = NonEmptyVec(1, 2).patch(0, NonEmptyVec(9), 2)
       val replacedTyped: NonEmptyVec[Int] = replaced
@@ -482,6 +493,16 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
       joinedTyped.toVector shouldBe vector ++ Vector(7, 8)
       numbers.sameElements(NonEmptyVec(3, 1, 2, 3)) shouldBe true
       numbers.startsWith(NonEmptyVec(3, 1)) shouldBe true
+    }
+
+    it("zips with an array or a string on some branches into a Vector, as Vector does") {
+      val flag                                  = numbers.head > 0
+      val withArray                             = numbers.zip(if (flag) Array(7) else List(8))
+      val withArrayTyped: Vector[(Int, Int)]    = withArray
+      val withString                            = NonEmptyVec('x').zip(if (flag) "az" else List('b'))
+      val withStringTyped: Vector[(Char, Char)] = withString
+      withArrayTyped shouldBe vector.zip(if (flag) Array(7) else List(8))
+      withStringTyped shouldBe Vector(('x', 'a'))
     }
 
     it("zips with a non-empty collection into a non-empty vector, with others into a Vector") {

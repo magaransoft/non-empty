@@ -138,6 +138,18 @@ final class NonEmptyVec[+A] private (private[nonempty] val vector: Vector[A]) ex
   infix def patch[B >: A](from: Int, other: NonEmptyIterableOnce[B], replaced: Int): NonEmptyVec[B] =
     new NonEmptyVec(vector.patch(from, other.elements, replaced))
 
+  // `Vector#patch` is not overloaded, so Scala types a replacement such as `if (c) Array(n) else List(m)` against
+  // `IterableOnce` and converts its array or string branch. These are overloaded, so Scala types it on its own, as
+  // `Array[Int] | List[Int]`: these two take such unions, a string's with `Char` as an element type's lower bound.
+
+  @targetName("patchArrayOrCollection")
+  infix def patch[B >: A](from: Int, other: Array[? <: B] | IterableOnce[B], replaced: Int): Vector[B] =
+    vector.patch(from, NonEmptyVec.collectionOf(other), replaced)
+
+  @targetName("patchStringOrCollection")
+  infix def patch[B >: A | Char](from: Int, other: String | Array[? <: B] | IterableOnce[B], replaced: Int): Vector[B] =
+    vector.patch(from, NonEmptyVec.collectionOrString(other), replaced)
+
   // Transforming: one result per element, or a reordering, keeps the vector non-empty
 
   infix def map[B](f: A => B): NonEmptyVec[B] = new NonEmptyVec(vector.map(f))
@@ -185,6 +197,15 @@ final class NonEmptyVec[+A] private (private[nonempty] val vector: Vector[A]) ex
 
   /** Pairs up to the shorter side, which may be empty. */
   infix def zip[B](that: IterableOnce[B]): Vector[(A, B)] = vector.zip(unwrapped(that))
+
+  // An argument such as `if (c) Array(n) else List(m)`, typed on its own since `zip` is overloaded, as `patch` takes.
+
+  @targetName("zipArrayOrCollection")
+  infix def zip[B](that: Array[? <: B] | IterableOnce[B]): Vector[(A, B)] = vector.zip(NonEmptyVec.collectionOf(that))
+
+  @targetName("zipStringOrCollection")
+  infix def zip[B >: Char](that: String | Array[? <: B] | IterableOnce[B]): Vector[(A, B)] =
+    vector.zip(NonEmptyVec.collectionOrString(that))
 
   infix def zipAll[A1 >: A, B](that: Iterable[B], thisElem: A1, thatElem: B): NonEmptyVec[(A1, B)] =
     new NonEmptyVec(vector.zipAll(that, thisElem, thatElem))

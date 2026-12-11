@@ -39,6 +39,10 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
     * or a string, which the standard `flatMap` takes through a conversion that no overloaded method applies.
     */
   private val extraOverloads: Map[String, String] = Map(
+    "zip[_](scala.Array[_] | scala.collection.IterableOnce[_])" ->
+      "the standard zip converts an array argument, on any branch, which an overloaded method cannot",
+    "zip[_](java.lang.String | scala.Array[_] | scala.collection.IterableOnce[_])" ->
+      "the standard zip converts a string argument, on any branch, which an overloaded method cannot",
     "zip[_](com.magaran.nonempty.NonEmptyIterableOnce[_])" ->
       "zipping with a non-empty collection gives a non-empty result",
     "flatMap[_](scala.Function1[_,com.magaran.nonempty.NonEmptyIterableOnce[_]])" ->
@@ -168,9 +172,13 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
         .refusedMethods[NonEmptyVec[ApiSurface.Element]] ++
         ApiSurface.extensionMethods[NonEmptyVec.type]
     val excluded = meaningless ++ plumbing + ("className" -> "the name toString prints, not an operation")
-    val extras = extraOverloads + (
+    val extras = extraOverloads ++ Map(
       "patch[_](scala.Int,com.magaran.nonempty.NonEmptyIterableOnce[_],scala.Int)" ->
-        "patching in a non-empty collection gives a non-empty result: its elements are all inserted"
+        "patching in a non-empty collection gives a non-empty result: its elements are all inserted",
+      "patch[_](scala.Int,scala.Array[_] | scala.collection.IterableOnce[_],scala.Int)" ->
+        "the standard patch converts an array replacement, on any branch, which an overloaded method cannot",
+      "patch[_](scala.Int,java.lang.String | scala.Array[_] | scala.collection.IterableOnce[_],scala.Int)" ->
+        "the standard patch converts a string replacement, on any branch, which an overloaded method cannot",
     )
 
     it("declares only flatten and transpose as extension methods, in its companion") {

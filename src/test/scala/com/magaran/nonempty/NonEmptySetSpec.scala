@@ -578,6 +578,16 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       removed shouldBe Set(3)
     }
 
+    it("zips with an array or a string on some branches into a Set, as Set does") {
+      val flag                               = numbers.contains(1)
+      val withArray                          = numbers.zip(if (flag) Array(7) else List(8))
+      val withArrayTyped: Set[(Int, Int)]    = withArray
+      val withString                         = NonEmptySet('x').zip(if (flag) "az" else List('b'))
+      val withStringTyped: Set[(Char, Char)] = withString
+      withArrayTyped shouldBe set.zip(if (flag) Array(7) else List(8))
+      withStringTyped shouldBe Set(('x', 'a'))
+    }
+
     it("zips with a non-empty collection into a non-empty set, with others into a Set") {
       val withSet: NonEmptySet[(Int, String)] = NonEmptySet(1).zip(NonEmptySet("a"))
       withSet.toSet shouldBe Set((1, "a"))

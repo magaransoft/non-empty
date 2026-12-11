@@ -174,6 +174,17 @@ final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends N
   /** Pairs up to the shorter side, which may be empty. */
   infix def zip[B](that: IterableOnce[B]): Set[(A, B)] = set.zip(unwrapped(that))
 
+  // `Set#zip` is not overloaded, so Scala types an argument such as `if (c) Array(n) else List(m)` against
+  // `IterableOnce` and converts its array or string branch. This one is, so Scala types it on its own, as
+  // `Array[Int] | List[Int]`: these two take such unions, a string's with `Char` as an element type's lower bound.
+
+  @targetName("zipArrayOrCollection")
+  infix def zip[B](that: Array[? <: B] | IterableOnce[B]): Set[(A, B)] = set.zip(NonEmptyVec.collectionOf(that))
+
+  @targetName("zipStringOrCollection")
+  infix def zip[B >: Char](that: String | Array[? <: B] | IterableOnce[B]): Set[(A, B)] =
+    set.zip(NonEmptyVec.collectionOrString(that))
+
   infix def zipAll[A1 >: A, B](that: Iterable[B], thisElem: A1, thatElem: B): NonEmptySet[(A1, B)] =
     new NonEmptySet(set.zipAll(that, thisElem, thatElem))
 

@@ -139,6 +139,12 @@ BEFORE proposing a change here.
   (`private[nonempty]`, shared both types + `WithFilter`s) match unions → wrap w/o copy (`ArraySeq.unsafeWrapArray`,
   `new WrappedString`), never rely on implicit conversion. Non-collection → "None of the overloaded alternatives of
   method flatMap" (pinned).
+- SAME RULE for plain ARGUMENTS (round 5): overloaded method → Scala types an arg like `if (c) Array(n) else
+  List(m)` on its own (`Array[Int] | List[Int]`), no per-branch conversion; std method w/ single signature converts.
+  Every method we overload whose std counterpart is NOT overloaded (`zip` both types, `NonEmptyVec#patch`) gets the
+  same two unions (`Array[? <: B] | IterableOnce[B]`, `[B >: Char](String | Array[? <: B] | IterableOnce[B])`,
+  `patch`: `[B >: A | Char]`). Std itself overloaded (`Set#++` / `concat`, `Vector#corresponds`) → std rejects too
+  → parity, no unions. New overload on such a method → add the unions.
 - `flatten` / `transpose` = ONLY extensions in lib, in companion: result depends on element type; member overloads
   differing only in a context param → "Ambiguous overload" (probed: `using` + `implicit` alike). Class declares NO
   member of either name (would hide them). Nested receiver = ONE block per outer:

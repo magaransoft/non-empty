@@ -181,4 +181,16 @@ object Usage {
   def withGuests(users: NonEmptyVec[User], guests: NonEmptyVec[User]): NonEmptyVec[User] = users ++ guests
 
   def rolesAsSet(roles: NonEmptySet[String]): Set[String] = Set.from(roles)
+
+  /** A mixed argument (an array or a string on one branch) gives the plain result; a non-empty one, the non-empty. */
+  def agesIfKnown(users: NonEmptyVec[User], known: Boolean): Vector[(User, Int)] =
+    users.zip(if (known) Array(30) else List.empty[Int])
+
+  def initials(users: NonEmptySet[User], short: Boolean): Set[(User, Char)] =
+    users.zip(if (short) "ab" else List('z'))
+
+  def withGuestFirst(users: NonEmptyVec[User], guests: NonEmptyVec[User]): NonEmptyVec[User] = users.patch(0, guests, 1)
+
+  def maybeReplaced(users: NonEmptyVec[User], guests: Array[User], replace: Boolean): Vector[User] =
+    users.patch(0, if (replace) guests else List.empty[User], 1)
 }

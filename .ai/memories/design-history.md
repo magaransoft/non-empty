@@ -306,3 +306,12 @@ Owner: auto mode w/ Jhin up to 10 re-reviews; stop on CLEAN, disagreement, or 10
   `NonEmptyVec` (`toVector` = `NonEmptyVec` → nested extension again). Fix: README names `toVector` on a Vec,
   `toSet` on a Set; register 9 too. Control: Jhin's `NonEmptySet[NonEmptyVec]` case via `toSet` + pinned `toVector`
   error.
+
+## 2026-12-11 — PR #2 review, round 6 (Jhin, auto mode, re-review 1 of 10)
+
+- P2 (mixed-branch args on overloaded `patch` / `zip`): `NonEmptyVec(0).patch(0, if flag then Array(1) else
+  List(2), 1)` broke when round 5 overloaded `patch` (E134; arg typed as union before choosing); `zip` (both
+  types, overloaded since round 2) same, string branch too. Probed: std rejects the same on its own overloaded
+  `Set#++` / `concat`, `Vector#corresponds` → parity there. Fix: `flatMap`'s two unions on `zip` + `patch`
+  (`@targetName`, `patch` string union `[B >: A | Char]`); gate extras (`patch` ones Vec-only). Consumer check pins
+  plain result for mixed args, non-empty for non-empty ones.
