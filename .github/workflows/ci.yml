@@ -1,0 +1,51 @@
+name: Tests
+
+on:
+  pull_request:
+    types: [ opened, synchronize, reopened, ready_for_review ]
+    branches: [ main ]
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  ci:
+    name: Compile & Test
+    # Drafts skip CI: review rounds run on the draft, and CI runs once, when the PR is marked ready
+    # (`ready_for_review`), on the reviewed code.
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # JDK 21 is what `-release 21` targets; `cache: sbt` keeps coursier, ivy and ~/.sbt
+      # between runs. sbt's own version comes from project/build.properties.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: sbt
+
+      - uses: sbt/setup-sbt@v1
+
+      - name: Resolve dependencies
+        run: sbt update
+        env:
+          GH_ACTIONS_READ_PACKAGES_TOKEN: ${{ secrets.GH_ACTIONS_READ_PACKAGES_TOKEN }}
+
+      - name: Check formatting
+        run: sbt "scalafmtCheckAll; scalafmtSbtCheck"
+
+      # Compiles consumer-check too: the root project aggregates it.
+      - name: Clean and compile
+        run: sbt "clean; compile"
+        env:
+          GH_ACTIONS_READ_PACKAGES_TOKEN: ${{ secrets.GH_ACTIONS_READ_PACKAGES_TOKEN }}
+
+      # testFull, never test: sbt 2's `test` is incremental and can skip the whole suite.
+      - name: Run tests
+        run: sbt testFull
+        env:
+          GH_ACTIONS_READ_PACKAGES_TOKEN: ${{ secrets.GH_ACTIONS_READ_PACKAGES_TOKEN }}

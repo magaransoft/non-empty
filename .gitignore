@@ -1,0 +1,21 @@
+# sbt
+target/
+project/target/
+project/project/
+.bsp/
+.scala-build/
+
+# IDE
+.idea/
+.metals/
+.bloop/
+.vscode/
+.claude/
+
+# nix / direnv
+.direnv/
+result
+result-*
+
+# OS
+.DS_Store
