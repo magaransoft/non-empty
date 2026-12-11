@@ -39,6 +39,8 @@ pre-1.0. Coordinates `com.magaran:non-empty_3`, pkg `com.magaran.nonempty`.
 
 - Design rules — final wrapper class, member API + result types, removed + excluded methods, `toX`, construction, no
   `Conversion`, layout traps — [.ai/memories/design.md](.ai/memories/design.md)
+- Rejected designs + why + reopen conditions — READ before proposing any design change; don't re-propose a rejected
+  option w/o its reopen fact — [.ai/memories/design-history.md](.ai/memories/design-history.md) (Decision register)
 - App compiler options — `consumer-check/` + probes compile under full app scalac set — [.ai/memories/app-compiler-options.md](.ai/memories/app-compiler-options.md)
 - Toolchain traps — cold load, `build.sbt` project cycle hang, flake files tracked, fmt targets — [.ai/memories/toolchain.md](.ai/memories/toolchain.md)
 - Open-source vocabulary — nothing repo ships names internal apps or their domain — [.ai/memories/open-source-vocabulary.md](.ai/memories/open-source-vocabulary.md)

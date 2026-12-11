@@ -2,6 +2,62 @@
 
 Story behind [design.md](design.md). Current rules live there.
 
+## Decision register — read BEFORE proposing any design change
+
+Owner (2026-12-11): history kept so rejected decisions aren't revisited. Per decision: final choice → rejected
+options (why, evidence) → reopen ONLY IF (new fact). Reversal = listed. Proposal matching a rejected option w/o
+the reopen fact → don't propose; cite entry. Dated rounds below = full story.
+
+1. **Representation** → final class wrapping std instance. Rejected: opaque type + extensions (extension overloads
+   don't resolve on lambda result → `flatMap` via type class → lost std `flatMap[B]` + array / string conversion;
+   round 2, probed); opaque `<: Vector[A]` (Vector members shadow own `head` / `map`; initial); copy `Vector` /
+   `HashSet` impls (~5,000 lines to own + re-sync, Apache headers, `Vector` sealed → still not a `Vector`; round 2).
+   Reopen only if: Scala resolves extension overloads on lambda result type.
+2. **Std hierarchy** → `IterableOnce` only, via `NonEmptyIterableOnce`. Rejected TWICE (rounds 2 + 3): full `Seq` /
+   `IndexedSeq` / `Set` — `:+` / `+:` / `union` (Seq), `++` (Iterable), Set `++` / `union` / `|` / `+` FINAL typed
+   `CC[B]` / `C` → plain result (only sound `CC` = plain: `flatMap` / `collect` / `zip` may empty); removed methods =
+   inherited concrete members → `inline` error override fails at its definition (probed round 3) → callable again;
+   `Vector` sealed. Rejected: `Iterable` (whole method surface, same refusal problem). Reversed: "no collection trait"
+   (round 2) → `IterableOnce` (round 3): std couldn't take ours (`Vector(1).flatMap(_ => nev)`, `nev ++ nev` failed);
+   refusals made it safe. Reopen only if: std makes those operators non-final AND inherited members become refusable.
+3. **Removed methods** → `headOption` / `lastOption` / `maxOption` / `minOption` / `maxByOption` / `minByOption` =
+   omitted; `isEmpty` / `nonEmpty` / `reduce*Option` = `inline` refusals. Rejected: narrowed types (`isEmpty: false`,
+   `headOption: Some[A]`: `if (nev.isEmpty)` compiles silently; initial); `@deprecated` forwards (owner: "not even
+   as deprecated"); reachable via `Conversion` (see 4). Reversed: `inline` `compiletime.error` stubs rejected initially
+   (omission sufficed) → adopted round 3, ONLY for names std's deprecated `IterableOnce` extensions would reach. Limit:
+   works only for names NOT inherited as members (probed). Reopen only if: never re-expose (owner).
+4. **Conversions** → none; `.toVector` / `.toSet`. Rejected: `Conversion` to `Vector` / `Set` + `into` params
+   (ambiguous w/ extensions; removed methods reachable through it; initial). Reopen only if: never (owner).
+5. **Common parent kind** → abstract class, package-private ctor. Rejected: `sealed` trait (same file only → both
+   types + companions in one ~900-line file; owner: no); plain trait (outside code defines `elements` publicly →
+   compiles → empty inner; probed). Name: `NonEmptyIterableOnce` (was `NonEmptyCollection` while a pure marker;
+   renamed when it became an `IterableOnce`). Its public surface = `IterableOnce`'s + refusals, nothing else.
+6. **Taking either non-empty kind** → one `NonEmptyIterableOnce` overload / receiver. Rejected: per-kind overloads
+   (every review round found a missing kind or subtype combo in `flatMap` / `zip` / `flatten` / `transpose`).
+7. **`NonEmptySet` semantics** → behaves as `Set(...)`: wraps only `Set1`-`Set4` / `HashSet`, rebuilds rest.
+   Reversed: round 1 kept sorted / custom-equality instance (exact-type `Set[A]` overloads) → round 3 owner ruling
+   (equal sets had different hashes, asymmetric equality; std `TreeSet` same). Rejected: hash by size (all same-size
+   sets collide); element-`==` compare while keeping instance (wrappers unequal where wrapped sets equal). Reopen only
+   if: owner wants ordering / custom equality kept (would need a separate type, e.g. sorted set).
+8. **JVM / Java callers** → Scala callers only, unguarded. Rejected: ctor emptiness check + `readObject` check (round
+   3, owner). Reopen only if: Java consumers appear.
+9. **`flatten` / `transpose`** → extensions in companion, nested receiver beside general one. Rejected: members
+   (overloads differing only in context param = "Ambiguous overload"; probed `using` + `implicit`). Trap avoided: no
+   extension named `apply` in companion (curried `NonEmptyVec(inner)(1)`; round 1).
+10. **`NonEmptySet#toSet`** → plain `set.toSet[B]` (std returns same instance). Rejected: two overloads (`toSet` +
+    `toSet[B]`: selection on overloaded nullary result fails); `inline` `summonFrom` (needed only while sorted sets
+    were kept; gone round 3); explicit `asInstanceOf` (std route vets it; one cast kept in lib, `setOf`).
+11. **`flatMap` overloads** → `IterableOnce` (std signature, JVM name, `WithFilter` override) + `NonEmptyIterableOnce`
+    + `Array[? <: B] | IterableOnce[B]` + `[B >: Char](String)`. Rejected: `FlatMapResult` type class (opaque era; lost
+    std forms); catch-all conversion instance (priority games, Scala 3 discourages); plain `Array[B]` overload
+    (invariant, no mixed branches); `Char`-fixed string overload (no `flatMap[Char]`, no widening).
+12. **Context params** → `using`. Rejected: `implicit` clauses mirroring std (`-source:future` rejects).
+13. **`Seq` / `Set` / `Iterable`-typed params** (`union`, `diff`, `subsetOf`, `endsWith`, `lazyZip`, ...) → still need
+    `.toVector` / `.toSet`. Weighed round 3 before `IterableOnce`: ~40 `NonEmptyIterableOnce` overloads (API bloat,
+    std side couldn't match). Not decided as rejected: open as possible follow-up, not in 0.1.
+14. **Completeness gate entries** → keep type args, type param clauses, refusals separate, guard over std's deprecated
+    extension names. Each detail dropped once hid real gaps (rounds 1-3). Never simplify entries back.
+
 ## 2026-12-10 — initial design (owner + Emil)
 
 Origin: apps kept own copies of `NonEmptyVec` / `NonEmptySet` (opaque `<: Vector[A]`, Sky JSON / schema + SEA

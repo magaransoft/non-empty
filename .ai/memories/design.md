@@ -1,7 +1,8 @@
 # Design
 
 Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + rejected options →
-[design-history.md](design-history.md).
+[design-history.md](design-history.md). Its Decision register = every rejected option, why, reopen condition: check it
+BEFORE proposing a change here.
 
 ## Types
 
