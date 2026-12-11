@@ -304,4 +304,5 @@ Owner: auto mode w/ Jhin up to 10 re-reviews; stop on CLEAN, disagreement, or 10
   `flatMap`; each verified failing w/ unwrapping off (8,192 calls; 610,160 B).
 - P3 (README transpose workaround on sets): `rows.toVector.transpose(using f)` fails for `NonEmptySet` rows of
   `NonEmptyVec` (`toVector` = `NonEmptyVec` → nested extension again). Fix: README names `toVector` on a Vec,
-  `toSet` on a Set; register 9 too. Control: Jhin's `NonEmptySet[NonEmptyVec]` case via `toSet` + pinned `toVector` error.
+  `toSet` on a Set; register 9 too. Control: Jhin's `NonEmptySet[NonEmptyVec]` case via `toSet` + pinned `toVector`
+  error.
