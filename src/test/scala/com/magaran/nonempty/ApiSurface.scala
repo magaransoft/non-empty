@@ -42,6 +42,13 @@ object ApiSurface {
     */
   inline def memberNames[T]: Set[String] = ${ memberNamesImpl[T] }
 
+  /** For every public method of `T`, deprecated and `inline` ones included, other than those it inherits from `Any`,
+    * `AnyRef` and `Matchable`: its entry, as [[publicMethods]] writes it, to its term parameters' names, clause by
+    * clause, as `(z)(op)`. A named argument reaches a method only under its parameter's own name; under any other, the
+    * call falls through to an extension method that has it, such as a deprecated `IterableOnce` one.
+    */
+  inline def parameterNames[T]: Map[String, String] = ${ parameterNamesImpl[T] }
+
   /** The public extension methods declared in the object whose singleton type is `T`: what a consumer can call. */
   inline def extensionMethods[T]: Set[String] = ${ extensionMethodsImpl[T] }
 
@@ -87,6 +94,30 @@ object ApiSurface {
       .filter(method => isPublic(method) && !inheritedOwners.contains(method.owner) && !method.isClassConstructor)
       .map(_.name)
     Expr(names.toSet)
+  }
+
+  private def parameterNamesImpl[T: Type](using Quotes): Expr[Map[String, String]] = {
+    import quotes.reflect.*
+    val owner           = TypeRepr.of[T]
+    val inheritedOwners = Set(defn.AnyClass, defn.ObjectClass, TypeRepr.of[Matchable].typeSymbol)
+    val names = owner.typeSymbol.methodMembers
+      .filter(method => isPublic(method) && !inheritedOwners.contains(method.owner) && !method.isClassConstructor)
+      .map(method => entry(method.name, owner.memberType(method), dropReceiver = false) -> namesOf(method))
+    Expr(names.toMap)
+  }
+
+  // Term clauses only. A `using` or `implicit` clause reads `(using name)` either way: a named context argument
+  // (`max(using ord = ...)`) falls through on a mismatch as any other does.
+  private def namesOf(using Quotes)(method: quotes.reflect.Symbol): String = {
+    import quotes.reflect.*
+    method.paramSymss
+      .filter(clause => clause.forall(_.isTerm))
+      .map { clause =>
+        val contextual =
+          clause.exists(parameter => parameter.flags.is(Flags.Given) || parameter.flags.is(Flags.Implicit))
+        clause.map(_.name).mkString(if (contextual) "(using " else "(", ",", ")")
+      }
+      .mkString
   }
 
   private def extensionMethodsImpl[T: Type](using Quotes): Expr[Set[String]] = {

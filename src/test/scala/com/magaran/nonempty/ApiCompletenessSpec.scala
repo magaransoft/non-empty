@@ -70,6 +70,36 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
   /** The names every deprecated `IterableOnce` extension method goes by: a member of each type must take each name. */
   private val extensionNames = ApiSurface.memberNames[scala.collection.IterableOnceExtensionMethods[ApiSurface.Element]]
 
+  /** The deprecated `IterableOnce` extension methods' parameter names, by entry. */
+  private val extensionParameterNames =
+    ApiSurface.parameterNames[scala.collection.IterableOnceExtensionMethods[ApiSurface.Element]]
+
+  private def methodName(entry: String): String = entry.takeWhile(character => character != '[' && character != '(')
+
+  /** Every parameter-name spelling a method of the standard type goes by, by method name. */
+  private def spellingsByMethod(standard: Map[String, String]): Map[String, List[String]] =
+    standard.toList.groupMap((entry, _) => methodName(entry))((_, names) => names)
+
+  /** The entries both sides have whose parameter names differ: the standard spelling, then this library's. */
+  private def misnamed(standard: Map[String, String], own: Map[String, String]): Map[String, (String, String)] =
+    own.collect {
+      case (entry, ownNames) if standard.get(entry).exists(_ != ownNames) => entry -> (standard(entry), ownNames)
+    }
+
+  /** Of `entries`, overloads or refusals the standard type does not declare as such, those whose parameter names match
+    * no method of the same name there: what a named argument in the standard spelling would miss.
+    */
+  private def misnamedBesides(
+    standard: Map[String, String],
+    own: Map[String, String],
+    entries: Set[String],
+  ): Map[String, String] = {
+    val spellings = spellingsByMethod(standard)
+    entries.toList.collect {
+      case entry if !spellings.getOrElse(methodName(entry), Nil).contains(own(entry)) => entry -> own(entry)
+    }.toMap
+  }
+
   describe("ApiSurface") {
     it("tells overloads of one name and arity apart") {
       val api     = ApiSurface.publicMethods[ApiCompletenessSpec.TwoUnaryOverloads]
@@ -144,6 +174,27 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
       extensionNames.diff(ApiSurface.memberNames[NonEmptyVec[ApiSurface.Element]]) shouldBe empty
     }
 
+    it("names each parameter as Vector does, so a named argument reaches the same method") {
+      val vectorNames = ApiSurface.parameterNames[Vector[ApiSurface.Element]]
+      val ownNames    = ApiSurface.parameterNames[NonEmptyVec[ApiSurface.Element]]
+      val refused     = ApiSurface.refusedMethods[NonEmptyVec[ApiSurface.Element]]
+      misnamed(vectorNames, ownNames -- refused) shouldBe empty
+      misnamedBesides(vectorNames, ownNames, extras.keySet) shouldBe empty
+    }
+
+    it("names each refusal's parameters as the extension it refuses, so a named argument is refused too") {
+      val ownNames = ApiSurface.parameterNames[NonEmptyVec[ApiSurface.Element]]
+      val refused  = ApiSurface.refusedMethods[NonEmptyVec[ApiSurface.Element]]
+      misnamedBesides(extensionParameterNames, ownNames, refused) shouldBe empty
+    }
+
+    it("names its guard's parameters as the standard WithFilter does") {
+      val standard = ApiSurface.parameterNames[scala.collection.WithFilter[ApiSurface.Element, Vector]]
+      val own      = ApiSurface.parameterNames[NonEmptyVec.WithFilter[ApiSurface.Element]]
+      misnamed(standard, own) shouldBe empty
+      misnamedBesides(standard, own, own.keySet -- standard.keySet) shouldBe empty
+    }
+
     it("reads both surfaces, one entry per overload") {
       val sample = Set(
         "map[_](scala.Function1[_,_])",
@@ -191,6 +242,27 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
 
     it("finds a member, offered or refused, for every deprecated IterableOnce extension method") {
       extensionNames.diff(ApiSurface.memberNames[NonEmptySet[ApiSurface.Element]]) shouldBe empty
+    }
+
+    it("names each parameter as Set does, so a named argument reaches the same method") {
+      val setNames = ApiSurface.parameterNames[Set[ApiSurface.Element]]
+      val ownNames = ApiSurface.parameterNames[NonEmptySet[ApiSurface.Element]]
+      val refused  = ApiSurface.refusedMethods[NonEmptySet[ApiSurface.Element]]
+      misnamed(setNames, ownNames -- refused) shouldBe empty
+      misnamedBesides(setNames, ownNames, extras.keySet) shouldBe empty
+    }
+
+    it("names each refusal's parameters as the extension it refuses, so a named argument is refused too") {
+      val ownNames = ApiSurface.parameterNames[NonEmptySet[ApiSurface.Element]]
+      val refused  = ApiSurface.refusedMethods[NonEmptySet[ApiSurface.Element]]
+      misnamedBesides(extensionParameterNames, ownNames, refused) shouldBe empty
+    }
+
+    it("names its guard's parameters as the standard WithFilter does") {
+      val standard = ApiSurface.parameterNames[scala.collection.WithFilter[ApiSurface.Element, Set]]
+      val own      = ApiSurface.parameterNames[NonEmptySet.WithFilter[ApiSurface.Element]]
+      misnamed(standard, own) shouldBe empty
+      misnamedBesides(standard, own, own.keySet -- standard.keySet) shouldBe empty
     }
 
     it("reads both surfaces, one entry per overload") {

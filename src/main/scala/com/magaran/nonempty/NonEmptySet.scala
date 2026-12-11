@@ -44,9 +44,9 @@ final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends N
   /** Equal to another non-empty set with the same elements, by their `==`, as `Set` equality is; equal sets have equal
     * hash codes. Never equal to a plain `Set`, which is not equal to a `NonEmptySet` either: compare through `toSet`.
     */
-  infix override def equals(other: Any): Boolean = other match {
-    case that: NonEmptySet[?] => set.equals(that.set)
-    case _                    => false
+  infix override def equals(that: Any): Boolean = that match {
+    case nonEmpty: NonEmptySet[?] => set.equals(nonEmpty.set)
+    case _                        => false
   }
 
   override def hashCode(): Int = set.hashCode
@@ -71,14 +71,14 @@ final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends N
     ::(elements.next(), elements.toList)
   }
 
-  def toSeq: Seq[A]                                      = set.toSeq
-  def toIndexedSeq: IndexedSeq[A]                        = set.toIndexedSeq
-  def toArray[B >: A: ClassTag]: Array[B]                = set.toArray[B]
-  def toBuffer[B >: A]: mutable.Buffer[B]                = set.toBuffer[B]
-  def toMap[K, V](using asPair: A <:< (K, V)): Map[K, V] = set.toMap
-  infix def to[C](factory: Factory[A, C]): C             = set.to(factory)
-  def iterator: Iterator[A]                              = set.iterator
-  def view: View[A]                                      = set.view
+  def toSeq: Seq[A]                                  = set.toSeq
+  def toIndexedSeq: IndexedSeq[A]                    = set.toIndexedSeq
+  def toArray[B >: A: ClassTag]: Array[B]            = set.toArray[B]
+  def toBuffer[B >: A]: mutable.Buffer[B]            = set.toBuffer[B]
+  def toMap[K, V](using ev: A <:< (K, V)): Map[K, V] = set.toMap
+  infix def to[C](factory: Factory[A, C]): C         = set.to(factory)
+  def iterator: Iterator[A]                          = set.iterator
+  def view: View[A]                                  = set.view
 
   // `Set#lazyZip` types its source as the receiver's singleton, the wrapped set, which `lazyZip(...).map(...)`
   // rebuilds as a Set. Its type is that very Set, so widening it to one holds.
@@ -89,8 +89,8 @@ final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends N
 
   // Membership and size
 
-  infix def apply(element: A): Boolean                       = set(element)
-  infix def contains(element: A): Boolean                    = set.contains(element)
+  infix def apply(elem: A): Boolean                          = set(elem)
+  infix def contains(elem: A): Boolean                       = set.contains(elem)
   infix def subsetOf(that: scala.collection.Set[A]): Boolean = set.subsetOf(that)
   def head: A                                                = set.head
   def last: A                                                = set.last
@@ -102,22 +102,22 @@ final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends N
 
   // Adding: the set keeps at least the elements it had
 
-  def + (element: A): NonEmptySet[A]                             = new NonEmptySet(set + element)
-  infix def incl(element: A): NonEmptySet[A]                     = new NonEmptySet(set.incl(element))
+  def + (elem: A): NonEmptySet[A]                                = new NonEmptySet(set + elem)
+  infix def incl(elem: A): NonEmptySet[A]                        = new NonEmptySet(set.incl(elem))
   infix def union(that: scala.collection.Set[A]): NonEmptySet[A] = new NonEmptySet(set.union(that))
   def | (that: scala.collection.Set[A]): NonEmptySet[A]          = new NonEmptySet(set | that)
 
-  /** The set with `suffix`'s elements added, by the set's own concatenation: it adds to the set rather than rebuilding
+  /** The set with `that`'s elements added, by the set's own concatenation: it adds to the set rather than rebuilding
     * it, as `Set#++` does.
     */
-  def ++ (suffix: IterableOnce[A]): NonEmptySet[A] = new NonEmptySet(set ++ suffix)
+  def ++ (that: IterableOnce[A]): NonEmptySet[A] = new NonEmptySet(set ++ that)
 
   /** The set with `suffix`'s elements added, at a wider element type: a new set built from both, as `Set#++` gives. */
   @targetName("concatWidened")
   def ++ [B >: A](suffix: IterableOnce[B]): NonEmptySet[B] = new NonEmptySet(set ++ suffix)
 
   /** As `++`. */
-  infix def concat(suffix: IterableOnce[A]): NonEmptySet[A] = new NonEmptySet(set.concat(suffix))
+  infix def concat(that: IterableOnce[A]): NonEmptySet[A] = new NonEmptySet(set.concat(that))
 
   /** As `++`, at a wider element type. */
   @targetName("concatWidenedNamed")
@@ -125,8 +125,8 @@ final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends N
 
   // Removing: may remove every element, so a plain Set
 
-  def - (element: A): Set[A]                                 = set - element
-  infix def excl(element: A): Set[A]                         = set.excl(element)
+  def - (elem: A): Set[A]                                    = set - elem
+  infix def excl(elem: A): Set[A]                            = set.excl(elem)
   def -- (that: IterableOnce[A]): Set[A]                     = set -- that
   infix def removedAll(that: IterableOnce[A]): Set[A]        = set.removedAll(that)
   infix def diff(that: scala.collection.Set[A]): Set[A]      = set.diff(that)
@@ -136,17 +136,17 @@ final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends N
 
   // Transforming: one result per element keeps the set non-empty, though it may shrink
 
-  infix def map[B](function: A => B): NonEmptySet[B] = new NonEmptySet(set.map(function))
+  infix def map[B](f: A => B): NonEmptySet[B] = new NonEmptySet(set.map(f))
 
   /** Each element to a collection, united: may be empty, so a plain `Set`. */
-  infix def flatMap[B](function: A => IterableOnce[B]): Set[B] = set.flatMap(function)
+  infix def flatMap[B](f: A => IterableOnce[B]): Set[B] = set.flatMap(f)
 
   /** Each element to a non-empty set or vector, united: never empty. Their element type may be narrower than the
     * result's, as `Set#flatMap` allows.
     */
   @targetName("flatMapNonEmptyIterableOnce")
-  infix def flatMap[B](function: A => NonEmptyIterableOnce[B]): NonEmptySet[B] =
-    new NonEmptySet(set.flatMap(element => function(element).elements))
+  infix def flatMap[B](f: A => NonEmptyIterableOnce[B]): NonEmptySet[B] =
+    new NonEmptySet(set.flatMap(element => f(element).elements))
 
   // `Set#flatMap` takes a function to `IterableOnce`, so Scala converts an array or a string the function returns,
   // branch by branch. An overloaded method converts no function result, so these two take them as `Set#flatMap`'s
@@ -154,16 +154,16 @@ final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends N
   // wider element type.
 
   @targetName("flatMapArrayOrCollection")
-  infix def flatMap[B](function: A => Array[? <: B] | IterableOnce[B]): Set[B] =
-    set.flatMap[B](element => NonEmptyVec.collectionOf(function(element)))
+  infix def flatMap[B](f: A => Array[? <: B] | IterableOnce[B]): Set[B] =
+    set.flatMap[B](element => NonEmptyVec.collectionOf(f(element)))
 
   @targetName("flatMapString")
-  infix def flatMap[B >: Char](function: A => String): Set[B] =
-    set.flatMap[B](element => new WrappedString(function(element)))
+  infix def flatMap[B >: Char](f: A => String): Set[B] =
+    set.flatMap[B](element => new WrappedString(f(element)))
 
-  infix def collect[B](partialFunction: PartialFunction[A, B]): Set[B] = set.collect(partialFunction)
-  infix def tapEach[U](function: A => U): NonEmptySet[A]               = new NonEmptySet(set.tapEach(function))
-  def zipWithIndex: NonEmptySet[(A, Int)]                              = new NonEmptySet(set.zipWithIndex)
+  infix def collect[B](pf: PartialFunction[A, B]): Set[B] = set.collect(pf)
+  infix def tapEach[U](f: A => U): NonEmptySet[A]         = new NonEmptySet(set.tapEach(f))
+  def zipWithIndex: NonEmptySet[(A, Int)]                 = new NonEmptySet(set.zipWithIndex)
 
   /** Pairs up to the shorter side, a non-empty set or vector, which has an element too: never empty. */
   infix def zip[B](that: NonEmptyIterableOnce[B]): NonEmptySet[(A, B)] = new NonEmptySet(set.zip(that.elements))
@@ -171,8 +171,8 @@ final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends N
   /** Pairs up to the shorter side, which may be empty. */
   infix def zip[B](that: IterableOnce[B]): Set[(A, B)] = set.zip(that)
 
-  infix def zipAll[A1 >: A, B](that: Iterable[B], thisElement: A1, thatElement: B): NonEmptySet[(A1, B)] =
-    new NonEmptySet(set.zipAll(that, thisElement, thatElement))
+  infix def zipAll[A1 >: A, B](that: Iterable[B], thisElem: A1, thatElem: B): NonEmptySet[(A1, B)] =
+    new NonEmptySet(set.zipAll(that, thisElem, thatElem))
 
   def unzip[A1, A2](using asPair: A => (A1, A2)): (NonEmptySet[A1], NonEmptySet[A2]) = {
     val (lefts, rights) = set.unzip
@@ -184,25 +184,25 @@ final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends N
     (new NonEmptySet(firsts), new NonEmptySet(seconds), new NonEmptySet(thirds))
   }
 
-  infix def scan[B >: A](initial: B)(operation: (B, B) => B): NonEmptySet[B] =
-    new NonEmptySet(set.scan(initial)(operation))
+  infix def scan[B >: A](z: B)(op: (B, B) => B): NonEmptySet[B] =
+    new NonEmptySet(set.scan(z)(op))
 
-  infix def scanLeft[B](initial: B)(operation: (B, A) => B): NonEmptySet[B] =
-    new NonEmptySet(set.scanLeft(initial)(operation))
+  infix def scanLeft[B](z: B)(op: (B, A) => B): NonEmptySet[B] =
+    new NonEmptySet(set.scanLeft(z)(op))
 
-  infix def scanRight[B](initial: B)(operation: (A, B) => B): NonEmptySet[B] =
-    new NonEmptySet(set.scanRight(initial)(operation))
+  infix def scanRight[B](z: B)(op: (A, B) => B): NonEmptySet[B] =
+    new NonEmptySet(set.scanRight(z)(op))
 
   // Grouping: every group and window holds an element
 
-  infix def groupBy[K](key: A => K): Map[K, NonEmptySet[A]] =
-    set.groupBy(key).transform((_, group) => new NonEmptySet(group))
+  infix def groupBy[K](f: A => K): Map[K, NonEmptySet[A]] =
+    set.groupBy(f).transform((_, group) => new NonEmptySet(group))
 
-  infix def groupMap[K, B](key: A => K)(function: A => B): Map[K, NonEmptySet[B]] =
-    set.groupMap(key)(function).transform((_, group) => new NonEmptySet(group))
+  infix def groupMap[K, B](key: A => K)(f: A => B): Map[K, NonEmptySet[B]] =
+    set.groupMap(key)(f).transform((_, group) => new NonEmptySet(group))
 
-  infix def groupMapReduce[K, B](key: A => K)(function: A => B)(reduce: (B, B) => B): Map[K, B] =
-    set.groupMapReduce(key)(function)(reduce)
+  infix def groupMapReduce[K, B](key: A => K)(f: A => B)(reduce: (B, B) => B): Map[K, B] =
+    set.groupMapReduce(key)(f)(reduce)
 
   infix def grouped(size: Int): Iterator[NonEmptySet[A]]            = set.grouped(size).map(new NonEmptySet(_))
   infix def sliding(size: Int): Iterator[NonEmptySet[A]]            = set.sliding(size).map(new NonEmptySet(_))
@@ -212,7 +212,7 @@ final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends N
   def subsets(): Iterator[Set[A]] = set.subsets()
 
   /** `subsets(0)` yields the empty subset. */
-  infix def subsets(size: Int): Iterator[Set[A]] = set.subsets(size)
+  infix def subsets(len: Int): Iterator[Set[A]] = set.subsets(len)
 
   /** The last tail is empty. */
   def tails: Iterator[Set[A]] = set.tails
@@ -222,74 +222,74 @@ final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends N
 
   // Selecting: may keep nothing, so a plain Set
 
-  infix def withFilter(predicate: A => Boolean): NonEmptySet.WithFilter[A] = new NonEmptySet.WithFilter(set, predicate)
+  infix def withFilter(p: A => Boolean): NonEmptySet.WithFilter[A] = new NonEmptySet.WithFilter(set, p)
 
-  infix def filter(predicate: A => Boolean): Set[A]                                 = set.filter(predicate)
-  infix def filterNot(predicate: A => Boolean): Set[A]                              = set.filterNot(predicate)
-  infix def partition(predicate: A => Boolean): (Set[A], Set[A])                    = set.partition(predicate)
-  infix def partitionMap[A1, A2](function: A => Either[A1, A2]): (Set[A1], Set[A2]) = set.partitionMap(function)
-  infix def span(predicate: A => Boolean): (Set[A], Set[A])                         = set.span(predicate)
-  infix def splitAt(index: Int): (Set[A], Set[A])                                   = set.splitAt(index)
-  infix def take(count: Int): Set[A]                                                = set.take(count)
-  infix def takeRight(count: Int): Set[A]                                           = set.takeRight(count)
-  infix def takeWhile(predicate: A => Boolean): Set[A]                              = set.takeWhile(predicate)
-  infix def drop(count: Int): Set[A]                                                = set.drop(count)
-  infix def dropRight(count: Int): Set[A]                                           = set.dropRight(count)
-  infix def dropWhile(predicate: A => Boolean): Set[A]                              = set.dropWhile(predicate)
-  infix def slice(from: Int, until: Int): Set[A]                                    = set.slice(from, until)
-  def tail: Set[A]                                                                  = set.tail
-  def init: Set[A]                                                                  = set.init
+  infix def filter(pred: A => Boolean): Set[A]                               = set.filter(pred)
+  infix def filterNot(pred: A => Boolean): Set[A]                            = set.filterNot(pred)
+  infix def partition(p: A => Boolean): (Set[A], Set[A])                     = set.partition(p)
+  infix def partitionMap[A1, A2](f: A => Either[A1, A2]): (Set[A1], Set[A2]) = set.partitionMap(f)
+  infix def span(p: A => Boolean): (Set[A], Set[A])                          = set.span(p)
+  infix def splitAt(n: Int): (Set[A], Set[A])                                = set.splitAt(n)
+  infix def take(n: Int): Set[A]                                             = set.take(n)
+  infix def takeRight(n: Int): Set[A]                                        = set.takeRight(n)
+  infix def takeWhile(p: A => Boolean): Set[A]                               = set.takeWhile(p)
+  infix def drop(n: Int): Set[A]                                             = set.drop(n)
+  infix def dropRight(n: Int): Set[A]                                        = set.dropRight(n)
+  infix def dropWhile(p: A => Boolean): Set[A]                               = set.dropWhile(p)
+  infix def slice(from: Int, until: Int): Set[A]                             = set.slice(from, until)
+  def tail: Set[A]                                                           = set.tail
+  def init: Set[A]                                                           = set.init
 
   // Folding and reducing: an element is always there, so no Option
 
-  infix def fold[A1 >: A](initial: A1)(operation: (A1, A1) => A1): A1  = set.fold(initial)(operation)
-  infix def foldLeft[B](initial: B)(operation: (B, A) => B): B         = set.foldLeft(initial)(operation)
-  infix def foldRight[B](initial: B)(operation: (A, B) => B): B        = set.foldRight(initial)(operation)
-  infix def reduce[B >: A](operation: (B, B) => B): B                  = set.reduce(operation)
-  infix def reduceLeft[B >: A](operation: (B, A) => B): B              = set.reduceLeft(operation)
-  infix def reduceRight[B >: A](operation: (A, B) => B): B             = set.reduceRight(operation)
-  def max[B >: A](using ordering: Ordering[B]): A                      = set.max[B]
-  def min[B >: A](using ordering: Ordering[B]): A                      = set.min[B]
-  infix def maxBy[B](function: A => B)(using ordering: Ordering[B]): A = set.maxBy(function)
-  infix def minBy[B](function: A => B)(using ordering: Ordering[B]): A = set.minBy(function)
-  def sum[B >: A](using numeric: Numeric[B]): B                        = set.sum[B]
-  def product[B >: A](using numeric: Numeric[B]): B                    = set.product[B]
+  infix def fold[A1 >: A](z: A1)(op: (A1, A1) => A1): A1   = set.fold(z)(op)
+  infix def foldLeft[B](z: B)(op: (B, A) => B): B          = set.foldLeft(z)(op)
+  infix def foldRight[B](z: B)(op: (A, B) => B): B         = set.foldRight(z)(op)
+  infix def reduce[B >: A](op: (B, B) => B): B             = set.reduce(op)
+  infix def reduceLeft[B >: A](op: (B, A) => B): B         = set.reduceLeft(op)
+  infix def reduceRight[B >: A](op: (A, B) => B): B        = set.reduceRight(op)
+  def max[B >: A](using ord: Ordering[B]): A               = set.max[B]
+  def min[B >: A](using ord: Ordering[B]): A               = set.min[B]
+  infix def maxBy[B](f: A => B)(using ord: Ordering[B]): A = set.maxBy(f)
+  infix def minBy[B](f: A => B)(using ord: Ordering[B]): A = set.minBy(f)
+  def sum[B >: A](using num: Numeric[B]): B                = set.sum[B]
+  def product[B >: A](using num: Numeric[B]): B            = set.product[B]
 
   // Querying
 
-  infix def count(predicate: A => Boolean): Int                                = set.count(predicate)
-  infix def exists(predicate: A => Boolean): Boolean                           = set.exists(predicate)
-  infix def forall(predicate: A => Boolean): Boolean                           = set.forall(predicate)
-  infix def find(predicate: A => Boolean): Option[A]                           = set.find(predicate)
-  infix def collectFirst[B](partialFunction: PartialFunction[A, B]): Option[B] = set.collectFirst(partialFunction)
-  infix def foreach[U](function: A => U): Unit                                 = set.foreach(function)
+  infix def count(p: A => Boolean): Int                           = set.count(p)
+  infix def exists(p: A => Boolean): Boolean                      = set.exists(p)
+  infix def forall(p: A => Boolean): Boolean                      = set.forall(p)
+  infix def find(p: A => Boolean): Option[A]                      = set.find(p)
+  infix def collectFirst[B](pf: PartialFunction[A, B]): Option[B] = set.collectFirst(pf)
+  infix def foreach[U](f: A => U): Unit                           = set.foreach(f)
 
-  infix def corresponds[B](that: IterableOnce[B])(predicate: (A, B) => Boolean): Boolean =
-    set.corresponds(that)(predicate)
+  infix def corresponds[B](that: IterableOnce[B])(p: (A, B) => Boolean): Boolean =
+    set.corresponds(that)(p)
 
   // Rendering and copying
 
-  def mkString: String                                                      = set.mkString
-  infix def mkString(separator: String): String                             = set.mkString(separator)
-  infix def mkString(start: String, separator: String, end: String): String = set.mkString(start, separator, end)
-  infix def addString(builder: mutable.StringBuilder): builder.type         = set.addString(builder)
+  def mkString: String                                                = set.mkString
+  infix def mkString(sep: String): String                             = set.mkString(sep)
+  infix def mkString(start: String, sep: String, end: String): String = set.mkString(start, sep, end)
+  infix def addString(b: mutable.StringBuilder): b.type               = set.addString(b)
 
-  infix def addString(builder: mutable.StringBuilder, separator: String): builder.type =
-    set.addString(builder, separator)
+  infix def addString(b: mutable.StringBuilder, sep: String): b.type =
+    set.addString(b, sep)
 
-  infix def addString(builder: mutable.StringBuilder, start: String, separator: String, end: String): builder.type =
-    set.addString(builder, start, separator, end)
+  infix def addString(b: mutable.StringBuilder, start: String, sep: String, end: String): b.type =
+    set.addString(b, start, sep, end)
 
-  infix def copyToArray[B >: A](destination: Array[B]): Int             = set.copyToArray(destination)
-  infix def copyToArray[B >: A](destination: Array[B], start: Int): Int = set.copyToArray(destination, start)
+  infix def copyToArray[B >: A](dest: Array[B]): Int             = set.copyToArray(dest)
+  infix def copyToArray[B >: A](dest: Array[B], start: Int): Int = set.copyToArray(dest, start)
 
-  infix def copyToArray[B >: A](destination: Array[B], start: Int, length: Int): Int =
-    set.copyToArray(destination, start, length)
+  infix def copyToArray[B >: A](dest: Array[B], start: Int, n: Int): Int =
+    set.copyToArray(dest, start, n)
 
   // The set as a predicate on elements
 
-  infix def andThen[C](function: Boolean => C): A => C = set.andThen(function)
-  infix def compose[S](function: S => A): S => Boolean = set.compose(function)
+  infix def andThen[C](g: Boolean => C): A => C = set.andThen(g)
+  infix def compose[S](g: S => A): S => Boolean = set.compose(g)
 
   // Refused, as `NonEmptyIterableOnce` refuses the rest: `Set` has no `sameElements` member, only the deprecated
   // extension every `IterableOnce` gets, which this member comes before.
@@ -368,7 +368,7 @@ object NonEmptySet {
   extension [A](elements: NonEmptySet[A]) {
 
     /** Every inner collection's elements, united: may be empty, so a plain `Set`. */
-    def flatten[B](using toIterableOnce: A => IterableOnce[B]): Set[B] = elements.set.flatten
+    def flatten[B](using asIterable: A => IterableOnce[B]): Set[B] = elements.set.flatten
 
     /** Rows to columns, in iteration order. Zero-width rows give no column, so the outer Set may be empty; every
       * column holds an element of each row, and there is a row, so each column is non-empty.
@@ -387,26 +387,26 @@ object NonEmptySet {
   final class WithFilter[A] private[NonEmptySet] (set: Set[A], predicate: A => Boolean)
       extends scala.collection.WithFilter[A, Set] {
 
-    infix def map[B](function: A => B): Set[B] = set.withFilter(predicate).map(function)
+    infix def map[B](f: A => B): Set[B] = set.withFilter(predicate).map(f)
 
     // The standard view's own `flatMap`, so the only overload that keeps the JVM name.
-    infix def flatMap[B](function: A => IterableOnce[B]): Set[B] = set.withFilter(predicate).flatMap(function)
+    infix def flatMap[B](f: A => IterableOnce[B]): Set[B] = set.withFilter(predicate).flatMap(f)
 
     @targetName("flatMapNonEmptyIterableOnce")
-    infix def flatMap[B](function: A => NonEmptyIterableOnce[B]): Set[B] =
-      set.withFilter(predicate).flatMap(element => function(element).elements)
+    infix def flatMap[B](f: A => NonEmptyIterableOnce[B]): Set[B] =
+      set.withFilter(predicate).flatMap(element => f(element).elements)
 
     @targetName("flatMapArrayOrCollection")
-    infix def flatMap[B](function: A => Array[? <: B] | IterableOnce[B]): Set[B] =
-      set.withFilter(predicate).flatMap[B](element => NonEmptyVec.collectionOf(function(element)))
+    infix def flatMap[B](f: A => Array[? <: B] | IterableOnce[B]): Set[B] =
+      set.withFilter(predicate).flatMap[B](element => NonEmptyVec.collectionOf(f(element)))
 
     @targetName("flatMapString")
-    infix def flatMap[B >: Char](function: A => String): Set[B] =
-      set.withFilter(predicate).flatMap[B](element => new WrappedString(function(element)))
+    infix def flatMap[B >: Char](f: A => String): Set[B] =
+      set.withFilter(predicate).flatMap[B](element => new WrappedString(f(element)))
 
-    infix def foreach[U](function: A => U): Unit = set.withFilter(predicate).foreach(function)
+    infix def foreach[U](f: A => U): Unit = set.withFilter(predicate).foreach(f)
 
-    infix def withFilter(other: A => Boolean): WithFilter[A] =
-      new WithFilter(set, element => predicate(element) && other(element))
+    infix def withFilter(q: A => Boolean): WithFilter[A] =
+      new WithFilter(set, element => predicate(element) && q(element))
   }
 }

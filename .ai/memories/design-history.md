@@ -56,7 +56,13 @@ the reopen fact → don't propose; cite entry. Dated rounds below = full story.
     `.toVector` / `.toSet`. Weighed round 3 before `IterableOnce`: ~40 `NonEmptyIterableOnce` overloads (API bloat,
     std side couldn't match). Not decided as rejected: open as possible follow-up, not in 0.1.
 14. **Completeness gate entries** → keep type args, type param clauses, refusals separate, guard over std's deprecated
-    extension names. Each detail dropped once hid real gaps (rounds 1-3). Never simplify entries back.
+    extension names, param names vs std. Each detail dropped once hid real gaps (rounds 1-4). Never simplify back.
+15. **Parameter names** → std's exactly, context params included; refusals = deprecated extension's names. Owner
+    EXCEPTION to org naming rule (no bare abbreviations) for this lib, round 4. Reversed: full words (`function`,
+    `predicate`, ...) per org rule, rounds 1-3. Why: w/ `IterableOnce` parent a named arg matching no member param
+    falls through to the deprecated extension (`map(f = ...)` = single-use iterator; `reduceOption(f = ...)`
+    bypassed refusal). Rejected: rename refusals only (offered methods still fall through); keep + document (named
+    calls copied from std code behave differently). Reopen only if: `IterableOnce` parent dropped (then no fallback).
 
 ## 2026-12-10 — initial design (owner + Emil)
 
@@ -233,3 +239,14 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   `NonEmptyCollection` → `NonEmptyIterableOnce`, extend `IterableOnce`, refusals. Not removed by this: marker +
   non-empty overloads (they make the non-empty RESULT; `IterableOnce` only lets ours be accepted). Gate guard over
   `IterableOnceExtensionMethods` names caught `/:` + `:\` (symbolic, missed by name grep).
+
+## 2026-12-11 — PR #2 review, round 4 (Jhin, manual)
+
+- P2 (named args bypass): `xs.reduceOption(f = add)` = `Some(3)` (refusal param `operation` ≠ extension's `f` →
+  member not applicable → deprecated extension); `xs.map(f = _ + 1)` = deprecated extension's single-use iterator
+  (2nd traversal empty). Probed: std `Vector` same fallback only where its names differ from extension's
+  (`filter(f = ...)` → iterator; `filter(pred = ...)` → member). Owner: option 1 = std param names everywhere
+  (naming-rule exception), refusals = extension's names. Rejected: 2 = rename refusals only; 3 = document. Gate:
+  `ApiSurface.parameterNames` (term + context clauses, `(using name)`); renames driven by its mismatch list (88 Vec,
+  64 Set, 6 refusals, 4 per `WithFilter`). Regression: named refusals (both types + marker receiver), named
+  std-spelling calls reach members (`map`, `filter`, `foldLeft`, `indexOf` / `contains`, `max(using ord)`).

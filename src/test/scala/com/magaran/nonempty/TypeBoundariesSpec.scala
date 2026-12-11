@@ -48,6 +48,19 @@ class TypeBoundariesSpec extends AnyFunSpec with Matchers {
       messages(typeCheckErrors("(NonEmptyVec(1) :\\ 0)(_ + _)")) should include("use foldRight")
     }
 
+    it("refuses a named call in the deprecated extension's spelling too, rather than reaching the extension") {
+      messages(typeCheckErrors("NonEmptyVec(1, 2).reduceOption(f = (left: Int, right: Int) => left + right)")) should
+        include("use reduce")
+      messages(
+        typeCheckErrors(
+          "(NonEmptyVec(1, 2): NonEmptyIterableOnce[Int]).reduceLeftOption(f = (left: Int, right: Int) => left + right)"
+        )
+      ) should include("use reduceLeft")
+      messages(
+        typeCheckErrors("NonEmptyVec(1).copyToBuffer(dest = scala.collection.mutable.Buffer.empty[Int])")
+      ) should include("use destination ++= elements")
+    }
+
     it("answers them as any IterableOnce does where it is taken as one: the refusal binds only to its own type") {
       // Code that takes a plain IterableOnce calls the standard deprecated extensions, which read the elements.
       @annotation.nowarn("cat=deprecation")

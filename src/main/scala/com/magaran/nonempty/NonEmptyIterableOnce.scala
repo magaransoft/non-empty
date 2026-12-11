@@ -34,13 +34,13 @@ abstract class NonEmptyIterableOnce[+A] private[nonempty] () extends IterableOnc
 
   inline def nonEmpty: Nothing = error("nonEmpty is always true: a non-empty collection has an element")
 
-  infix inline def reduceOption[B >: A](operation: (B, B) => B): Nothing =
+  infix inline def reduceOption[B >: A](f: (B, B) => B): Nothing =
     error("reduceOption is always Some on a non-empty collection: use reduce")
 
-  infix inline def reduceLeftOption[B >: A](operation: (B, A) => B): Nothing =
+  infix inline def reduceLeftOption[B >: A](f: (B, A) => B): Nothing =
     error("reduceLeftOption is always Some on a non-empty collection: use reduceLeft")
 
-  infix inline def reduceRightOption[B >: A](operation: (A, B) => B): Nothing =
+  infix inline def reduceRightOption[B >: A](f: (A, B) => B): Nothing =
     error("reduceRightOption is always Some on a non-empty collection: use reduceRight")
 
   inline def toIterator: Nothing = error("toIterator is deprecated in the standard library: use iterator")
@@ -51,12 +51,12 @@ abstract class NonEmptyIterableOnce[+A] private[nonempty] () extends IterableOnc
 
   inline def toTraversable: Nothing = error("toTraversable is deprecated in the standard library: use to(Iterable)")
 
-  infix inline def copyToBuffer[B >: A](destination: mutable.Buffer[B]): Nothing =
+  infix inline def copyToBuffer[B >: A](dest: mutable.Buffer[B]): Nothing =
     error("copyToBuffer is deprecated in the standard library: use destination ++= elements")
 
-  inline def /: [B](initial: B)(operation: (B, A) => B): Nothing =
+  inline def /: [B](z: B)(op: (B, A) => B): Nothing =
     error("/: is deprecated in the standard library: use foldLeft")
 
-  inline def :\ [B](initial: B)(operation: (A, B) => B): Nothing =
+  inline def :\ [B](z: B)(op: (A, B) => B): Nothing =
     error(""":\ is deprecated in the standard library: use foldRight""")
 }

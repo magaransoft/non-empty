@@ -507,6 +507,20 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       itemsTyped.map(_.toSet).toSet shouldBe Set(Set[Item](Pen("blue"), Sheet(4)))
     }
 
+    it("takes named arguments in Set's spelling, reaching its own members, not a deprecated extension") {
+      val mapped                        = numbers.map(f = _ + 1)
+      val mappedTyped: NonEmptySet[Int] = mapped
+      mappedTyped.toSet shouldBe set.map(f = _ + 1)
+      numbers.filter(pred = _ > 1) shouldBe set.filter(pred = _ > 1)
+      numbers.foldLeft(z = 0)(op = _ + _) shouldBe set.foldLeft(z = 0)(op = _ + _)
+      numbers.contains(elem = 2) shouldBe set.contains(elem = 2)
+      numbers.max(using ord = Ordering.Int.reverse) shouldBe set.max(using ord = Ordering.Int.reverse)
+      compiletime.testing
+        .typeCheckErrors("NonEmptySet(1, 2).reduceOption(f = (left: Int, right: Int) => left + right)")
+        .map(_.message)
+        .mkString("\n") should include("use reduce")
+    }
+
     it("goes where the standard library takes an IterableOnce, and is taken where this type takes one") {
       val others: NonEmptySet[Int] = NonEmptySet(7, 8)
       Set(1).flatMap(_ => others) shouldBe Set(7, 8)

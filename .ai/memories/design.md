@@ -92,8 +92,15 @@ BEFORE proposing a change here.
   std collections accept all infix (`xs map f`, `s union t`); undeclared Scala 3 method infix → warning → err under
   `-Werror` (PR #2 review). Not infix: no params, `()`, first clause `using`. Guard: `ApiSurface.notInfix*` in
   `ApiCompletenessSpec`.
-- Param names = full words (org naming rule): `function`, `predicate`, `operation`, `initial`, `ordering`, ... not
-  std's `f`, `p`, `op`, `z`, `ord`. Type param names follow std.
+- Param names = std's EXACTLY, context params included (`map(f)`, `filter(pred)`, `foldLeft(z)(op)`, `apply(i)`,
+  `max(using ord)`, `sum(using num)`, `toMap(using ev)`): owner EXCEPTION to org naming rule for this lib (round 4).
+  Why: since `IterableOnce`, a named arg matching no member param falls through to a deprecated
+  `IterableOnceExtensionMethods` method (`f`, `p`, `z`, `op`) → `map(f = ...)` = single-use iterator,
+  `reduceOption(f = ...)` = bypassed refusal (probed). Std itself has the quirk where its names differ from the
+  extension's (`Vector#filter(pred)` vs extension `filter(f)`) → parity. Refusals take the EXTENSION's names (`f`,
+  `dest`, `z`, `op`) → named call refused too. Extra overloads take the std method's names. Locals + private names
+  stay full words. Gate: `ApiSurface.parameterNames` vs std per entry, extras + refusals + `WithFilter` too.
+  Type param names follow std.
 
 ## Boundaries
 

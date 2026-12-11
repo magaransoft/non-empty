@@ -394,6 +394,17 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
       itemsTyped.map(_.toVector).toVector shouldBe Vector(Vector[Item](Pen("blue"), Sheet(4)))
     }
 
+    it("takes named arguments in Vector's spelling, reaching its own members, not a deprecated extension") {
+      val mapped                        = numbers.map(f = _ + 1)
+      val mappedTyped: NonEmptyVec[Int] = mapped
+      mappedTyped.toVector shouldBe vector.map(f = _ + 1)
+      mappedTyped.toVector shouldBe mappedTyped.toVector
+      numbers.filter(pred = _ > 1) shouldBe vector.filter(pred = _ > 1)
+      numbers.foldLeft(z = 0)(op = _ + _) shouldBe vector.foldLeft(z = 0)(op = _ + _)
+      numbers.indexOf(elem = 2) shouldBe vector.indexOf(elem = 2)
+      numbers.max(using ord = Ordering.Int.reverse) shouldBe vector.max(using ord = Ordering.Int.reverse)
+    }
+
     it("goes where the standard library takes an IterableOnce, and is taken where this type takes one") {
       val others: NonEmptyVec[Int] = NonEmptyVec(7, 8)
       Vector(1).flatMap(_ => others) shouldBe Vector(7, 8)
