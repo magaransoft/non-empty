@@ -92,7 +92,10 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
   differing only in a context param → "Ambiguous overload" (probed: `using` + `implicit` alike). Class declares NO
   member of either name (would hide them). Nested receivers (`NonEmptyX[NonEmptyVec[B]]`,
   `NonEmptyX[NonEmptySet[B]]`) → non-empty, `flatten[C >: B]` (std's explicit `flatten[B]` + widening past invariant
-  inner); general receiver → plain, evidence `A => IterableOnce[B]` / `A => Iterable[B]`. Companion `apply` safe:
+  inner). Set-inner `flatten` receivers = wildcards: `NonEmptySet[? <: NonEmptySet[? <: B]]`,
+  `NonEmptyVec[NonEmptySet[? <: B]]` → rows of different elem subtypes (`NonEmptySet(pens, sheets)` = rows of
+  `NonEmptySet[? >: Pen & Sheet <: Pen | Sheet]`) flatten, as std via covariant `IterableOnce` view. General receiver
+  → plain, evidence `A => IterableOnce[B]` / `A => Iterable[B]`. Companion `apply` safe:
   no extension named `apply` (old trap: extension `apply(index)` in companion → `NonEmptyVec(inner)(1)` curried).
 - Right-assoc `+:` / `++:` = members (right operand's: `x +: nev` = `nev.+:(x)`). Widen like Vector: `"zero" +:
   numbers` = `NonEmptyVec[Any]`.

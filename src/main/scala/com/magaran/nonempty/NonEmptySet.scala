@@ -344,13 +344,19 @@ object NonEmptySet {
   // only in a context parameter are ambiguous. So they are extensions on the receivers they serve, found here, in the
   // companion. The class declares no member of either name, which would hide them.
 
-  // A set of non-empty sets keeps both levels non-empty.
-  extension [B](nested: NonEmptySet[NonEmptySet[B]]) {
+  // A set of non-empty sets flattens to a non-empty set. Its rows may hold different element types: sets are
+  // invariant, so a set of a `NonEmptySet[Pen]` and a `NonEmptySet[Sheet]` holds rows of a bounded wildcard type, which
+  // these wildcards accept, as `Set#flatten` accepts any row it can read as an `IterableOnce[B]`.
+  extension [B](nested: NonEmptySet[? <: NonEmptySet[? <: B]]) {
 
     /** Every inner set's elements: never empty, since each inner set has one. Takes the element type, as
       * `Set#flatten` does, which the invariant inner sets would not otherwise let widen.
       */
     def flatten[C >: B]: NonEmptySet[C] = new NonEmptySet(nested.set.flatMap[C](_.set))
+  }
+
+  // A set of non-empty sets transposes to one too.
+  extension [B](nested: NonEmptySet[NonEmptySet[B]]) {
 
     /** Rows to columns, in iteration order. Every inner set must have the same size, as `Set#transpose` requires. Reads
       * each row's set in place, with no intermediate set of sets to hash.

@@ -436,6 +436,22 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       flat.toSet shouldBe set
     }
 
+    it("flattens non-empty sets of different element types into their common type, as Set does") {
+      import NonEmptySetSpec.{ Item, Pen, Sheet }
+      val pens: NonEmptySet[Pen]           = NonEmptySet(Pen("blue"))
+      val sheets: NonEmptySet[Sheet]       = NonEmptySet(Sheet(4))
+      val rows                             = NonEmptySet(pens, sheets)
+      val all: NonEmptySet[Item]           = rows.flatten
+      val explicitItems                    = rows.flatten[Item]
+      val explicitTyped: NonEmptySet[Item] = explicitItems
+      val inferred                         = rows.flatten
+      val inferredTyped: NonEmptySet[Item] = inferred
+      val expected: Set[Item]              = Set(pens.toSet, sheets.toSet).flatten
+      all.toSet shouldBe expected
+      explicitTyped.toSet shouldBe expected
+      inferredTyped.toSet shouldBe expected
+    }
+
     it("transposes as Set does, every column non-empty") {
       val rows: NonEmptySet[NonEmptySet[Int]]    = NonEmptySet(NonEmptySet(1))
       val columns: NonEmptySet[NonEmptySet[Int]] = rows.transpose
@@ -698,4 +714,11 @@ object NonEmptySetSpec {
       case _                       => false
     }
   }
+
+  /** Element types for rows of different types under one supertype. */
+  private sealed trait Item derives CanEqual
+
+  private final case class Pen(color: String) extends Item
+
+  private final case class Sheet(size: Int) extends Item
 }

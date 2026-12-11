@@ -405,14 +405,16 @@ object NonEmptyVec {
       new NonEmptyVec(nested.vector.map(_.vector).transpose.map(new NonEmptyVec(_)))
   }
 
-  // A vector of non-empty sets flattens to a non-empty vector too.
-  extension [B](nested: NonEmptyVec[NonEmptySet[B]]) {
+  // A vector of non-empty sets flattens to a non-empty vector too. Its sets may hold different element types: sets are
+  // invariant, so a vector of a `NonEmptySet[Pen]` and a `NonEmptySet[Sheet]` holds sets of a bounded wildcard type,
+  // which the wildcard accepts, as `Vector#flatten` accepts any set it can read as an `IterableOnce[B]`.
+  extension [B](nested: NonEmptyVec[NonEmptySet[? <: B]]) {
 
     /** Every inner set's elements, set by set, in order: never empty, since each inner set has one. Takes the element
       * type, as `Vector#flatten` does.
       */
     @targetName("flattenNonEmptySets")
-    def flatten[C >: B]: NonEmptyVec[C] = new NonEmptyVec(nested.vector.flatMap(_.set))
+    def flatten[C >: B]: NonEmptyVec[C] = new NonEmptyVec(nested.vector.flatMap[C](_.set))
   }
 
   extension [A](elements: NonEmptyVec[A]) {

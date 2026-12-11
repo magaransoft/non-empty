@@ -333,6 +333,22 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
       flat.toVector shouldBe Vector(1, 2, 1)
     }
 
+    it("flattens non-empty sets of different element types into their common type, as Vector does") {
+      import NonEmptyVecSpec.{ Item, Pen, Sheet }
+      val pens: NonEmptySet[Pen]           = NonEmptySet(Pen("blue"))
+      val sheets: NonEmptySet[Sheet]       = NonEmptySet(Sheet(4))
+      val rows                             = NonEmptyVec(pens, sheets)
+      val all: NonEmptyVec[Item]           = rows.flatten
+      val explicitItems                    = rows.flatten[Item]
+      val explicitTyped: NonEmptyVec[Item] = explicitItems
+      val inferred                         = rows.flatten
+      val inferredTyped: NonEmptyVec[Item] = inferred
+      val expected: Vector[Item]           = Vector(pens.toSet, sheets.toSet).flatten
+      all.toVector shouldBe expected
+      explicitTyped.toVector shouldBe expected
+      inferredTyped.toVector shouldBe expected
+    }
+
     it("transposes into non-empty columns: of a non-empty vector from non-empty rows, of a Vector from others") {
       val rows: NonEmptyVec[NonEmptyVec[Int]]    = NonEmptyVec(NonEmptyVec(1, 2), NonEmptyVec(3, 4))
       val columns: NonEmptyVec[NonEmptyVec[Int]] = rows.transpose
@@ -616,4 +632,14 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
       numbers.unapply(9) shouldBe None
     }
   }
+}
+
+object NonEmptyVecSpec {
+
+  /** Element types for sets of different types under one supertype. */
+  private sealed trait Item derives CanEqual
+
+  private final case class Pen(color: String) extends Item
+
+  private final case class Sheet(size: Int) extends Item
 }

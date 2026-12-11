@@ -62,6 +62,12 @@ object Usage {
 
   def everyRoleOf(roleSets: NonEmptySet[NonEmptySet[String]]): NonEmptySet[Any] = roleSets.flatten
 
+  def rolesAndAges(roles: NonEmptySet[String], ages: NonEmptySet[Int]): NonEmptySet[Any] =
+    NonEmptySet(roles, ages).flatten
+
+  def rolesThenAges(roles: NonEmptySet[String], ages: NonEmptySet[Int]): NonEmptyVec[Any] =
+    NonEmptyVec(roles, ages).flatten
+
   def adultRolesWidened(users: NonEmptyVec[User], rolesOf: User => NonEmptySet[String]): Set[Any] =
     for {
       user <- users.toSet if user.age >= 18

@@ -144,3 +144,9 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   (std signature, JVM name, `WithFilter` override; more specific → plain collections pick it). Probed under app options
   w/ `-Werror`. Out of scope: guarded generator that is itself `if (...) Array(n) else List(n)` → std fails too (union
   has no `map`). Gate: `ApiSurface.normalize` + `OrType` → `scala.Array[_] | scala.collection.IterableOnce[_]`.
+- P2 (`flatten` of mixed-subtype rows): `NonEmptySet(pens, sheets)` (`Pen`, `Sheet` <: `Item`) → rows typed
+  `NonEmptySet[? >: Pen & Sheet <: Pen | Sheet]` (invariant); receiver `NonEmptySet[NonEmptySet[B]]` needs one exact `B`
+  → `val all: NonEmptySet[Item] = rows.flatten` found no extension (`NonEmptyVec` outer too). Std `Set` invariant too,
+  but its `flatten` sees rows via covariant `IterableOnce[B]`. Owner: wildcard receivers on set-inner `flatten`
+  (outer `NonEmptySet` wildcard too: invariant). Probed full extension set under app options. `transpose` split to own
+  block on old receiver (round-3 thread on `transpose` receivers follows).
