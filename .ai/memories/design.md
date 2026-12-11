@@ -130,15 +130,19 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
 ## Completeness test
 
 `ApiSurface` macro reads `Vector[Element]` / `Set[Element]` public non-deprecated methods vs `NonEmptyX[Element]`
-public members + companion PUBLIC extensions, as `name(param types)(...)`: constructor + normalized type args (aliases
-dealiased → `ImpureFunction1` = `scala.Function1`; `A => Boolean` = `scala.Function1[_,scala.Boolean]`), type params +
-wildcards + `Element` marker = `_`, union = members joined by ` | `, using / implicit + receiver clauses dropped. One
-entry per overload, arity AND type args (`flatMap(scala.Function1[_,java.lang.String])` ≠
-`flatMap(scala.Function1[_,scala.collection.IterableOnce[_]])`); dropping type args once collapsed overloads + hid the
-extra `flatMap`s (PR #2 review). `isPublic` = one check for both readers: qualified-private (`private[nonempty]`)
+public members + companion PUBLIC extensions, as `name[_](param types)(...)`: every clause in order; type param clause =
+one `_` per param (`map[_]`, `toMap[_,_]`); term clause = constructor + normalized type args (aliases dealiased →
+`ImpureFunction1` = `scala.Function1`; `A => Boolean` = `scala.Function1[_,scala.Boolean]`), type params + wildcards +
+`Element` marker = `_`, union = members joined by ` | `; using / implicit clauses dropped; extension receiver dropped
+w/ its `extension [...]` type params (`extension [B](nested) def flatten[C >: B]` = `flatten[_]`, as std `flatten[B]`).
+One entry per overload: arity, type args (`flatMap[_](scala.Function1[_,java.lang.String])` ≠
+`flatMap[_](scala.Function1[_,scala.collection.IterableOnce[_]])`) AND type param count (Set's exact
+`concat(scala.collection.IterableOnce[_])` ≠ widening `concat[_](...)`; same for `++`). Dropping type args once
+collapsed overloads + hid the extra `flatMap`s; dropping type param clauses hid a missing widening `concat` (PR #2
+review). `isPublic` = one check for both readers: qualified-private (`private[nonempty]`)
 forwarder never counts as offered. `ApiCompletenessSpec`: std − offered − excluded = empty; offered − std = listed
 extras exactly (`zip` NonEmptyCollection, `flatMap` to NonEmptyCollection / Array-or-collection union / String,
-reasons); exclusions all real + not offered; companion extensions = `{flatten, transpose}`; `NonEmptyCollection`
+reasons); exclusions all real + not offered; companion extensions = `{flatten[_], transpose[_]}`; `NonEmptyCollection`
 public surface = empty. `equals` / `hashCode()` / `toString()` declared both sides → offered. Fixtures: 2 unary
 overloads, 1 forwarded → other missing; 2 `List[String]` / `List[Int]` overloads, 1 forwarded → other missing;
 package-private forwarders → nothing offered. Macro traps: `Symbol.info` = `@experimental` → use

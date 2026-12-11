@@ -14,17 +14,17 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
 
   /** Methods that only make sense on a collection that may be empty: their answer is fixed on a non-empty one. */
   private val meaningless: Map[String, String] = Map(
-    "isEmpty"                                   -> "always false",
-    "nonEmpty"                                  -> "always true",
-    "headOption"                                -> "always Some: use head",
-    "lastOption"                                -> "always Some: use last",
-    "maxOption"                                 -> "always Some: use max",
-    "minOption"                                 -> "always Some: use min",
-    "maxByOption(scala.Function1[_,_])"         -> "always Some: use maxBy",
-    "minByOption(scala.Function1[_,_])"         -> "always Some: use minBy",
-    "reduceOption(scala.Function2[_,_,_])"      -> "always Some: use reduce",
-    "reduceLeftOption(scala.Function2[_,_,_])"  -> "always Some: use reduceLeft",
-    "reduceRightOption(scala.Function2[_,_,_])" -> "always Some: use reduceRight",
+    "isEmpty"                                      -> "always false",
+    "nonEmpty"                                     -> "always true",
+    "headOption"                                   -> "always Some: use head",
+    "lastOption"                                   -> "always Some: use last",
+    "maxOption[_]"                                 -> "always Some: use max",
+    "minOption[_]"                                 -> "always Some: use min",
+    "maxByOption[_](scala.Function1[_,_])"         -> "always Some: use maxBy",
+    "minByOption[_](scala.Function1[_,_])"         -> "always Some: use minBy",
+    "reduceOption[_](scala.Function2[_,_,_])"      -> "always Some: use reduce",
+    "reduceLeftOption[_](scala.Function2[_,_,_])"  -> "always Some: use reduceLeft",
+    "reduceRightOption[_](scala.Function2[_,_,_])" -> "always Some: use reduceRight",
   )
 
   /** Members that are object or collection plumbing rather than operations on the elements. */
@@ -39,13 +39,13 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
     * or a string, which the standard `flatMap` takes through a conversion that no overloaded method applies.
     */
   private val extraOverloads: Map[String, String] = Map(
-    "zip(com.magaran.nonempty.NonEmptyCollection[_])" ->
+    "zip[_](com.magaran.nonempty.NonEmptyCollection[_])" ->
       "zipping with a non-empty collection gives a non-empty result",
-    "flatMap(scala.Function1[_,com.magaran.nonempty.NonEmptyCollection[_]])" ->
+    "flatMap[_](scala.Function1[_,com.magaran.nonempty.NonEmptyCollection[_]])" ->
       "flat-mapping to non-empty collections gives a non-empty result",
-    "flatMap(scala.Function1[_,scala.Array[_] | scala.collection.IterableOnce[_]])" ->
+    "flatMap[_](scala.Function1[_,scala.Array[_] | scala.collection.IterableOnce[_]])" ->
       "the standard flatMap converts an array result, on any branch, which an overloaded method cannot",
-    "flatMap(scala.Function1[_,java.lang.String])" ->
+    "flatMap[_](scala.Function1[_,java.lang.String])" ->
       "the standard flatMap converts a string result, which an overloaded method cannot",
   )
 
@@ -66,6 +66,14 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
         "emit(scala.collection.immutable.List[scala.Int])",
       )
       api.diff(offered) shouldBe Set("emit(scala.collection.immutable.List[java.lang.String])")
+    }
+
+    it("tells overloads that differ only in their type parameters apart, the extension's own left out") {
+      val api     = ApiSurface.publicMethods[ApiCompletenessSpec.TwoConcatOverloads[ApiSurface.Element]]
+      val offered = ApiSurface.extensionMethods[ApiCompletenessSpec.OneConcatForwarder.type]
+      api shouldBe Set("concat(scala.collection.IterableOnce[_])", "concat[_](scala.collection.IterableOnce[_])")
+      offered shouldBe Set("concat(scala.collection.IterableOnce[_])")
+      api.diff(offered) shouldBe Set("concat[_](scala.collection.IterableOnce[_])")
     }
 
     it("counts only the public forwarders as offered") {
@@ -102,16 +110,16 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
     val extras   = extraOverloads
 
     it("declares only flatten and transpose as extension methods, in its companion") {
-      ApiSurface.extensionMethods[NonEmptyVec.type] shouldBe Set("flatten", "transpose")
+      ApiSurface.extensionMethods[NonEmptyVec.type] shouldBe Set("flatten[_]", "transpose[_]")
     }
 
     it("reads both surfaces, one entry per overload") {
       val sample = Set(
-        "map(scala.Function1[_,_])",
-        "scan(_)(scala.Function2[_,_,_])",
+        "map[_](scala.Function1[_,_])",
+        "scan[_](_)(scala.Function2[_,_,_])",
         "head",
-        "indexOf(_)",
-        "indexOf(_,scala.Int)",
+        "indexOf[_](_)",
+        "indexOf[_](_,scala.Int)",
         "lengthCompare(scala.Int)",
         "lengthCompare(scala.collection.Iterable[_])",
       )
@@ -141,17 +149,20 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
     val extras   = extraOverloads
 
     it("declares only flatten and transpose as extension methods, in its companion") {
-      ApiSurface.extensionMethods[NonEmptySet.type] shouldBe Set("flatten", "transpose")
+      ApiSurface.extensionMethods[NonEmptySet.type] shouldBe Set("flatten[_]", "transpose[_]")
     }
 
     it("reads both surfaces, one entry per overload") {
       val sample = Set(
-        "map(scala.Function1[_,_])",
+        "map[_](scala.Function1[_,_])",
         "apply(_)",
         "subsets()",
         "subsets(scala.Int)",
         "head",
-        "++(scala.collection.IterableOnce[_])"
+        "++(scala.collection.IterableOnce[_])",
+        "++[_](scala.collection.IterableOnce[_])",
+        "concat(scala.collection.IterableOnce[_])",
+        "concat[_](scala.collection.IterableOnce[_])",
       )
       sample.diff(setApi) shouldBe empty
       sample.diff(offered) shouldBe empty
@@ -211,6 +222,23 @@ object ApiCompletenessSpec {
   object OneListForwarder {
     extension (fixture: ListForwarded) {
       def emit(numbers: List[Int]): Int = fixture.inner.emit(numbers)
+    }
+  }
+
+  /** Two overloads that differ only in a type parameter, as a `Set`'s exact and widening `concat` do. */
+  final class TwoConcatOverloads[A] {
+    def concat(suffix: IterableOnce[A]): Int = suffix.iterator.size
+    @scala.annotation.targetName("concatWidened")
+    def concat[B >: A](suffix: IterableOnce[B]): Int = suffix.iterator.size
+  }
+
+  /** Wraps the class, so its forwarder is an extension that a member of the same name cannot shadow. */
+  final class ConcatForwarded[A](val inner: TwoConcatOverloads[A])
+
+  /** Forwards the exact overload only, from an extension with a type parameter of its own. */
+  object OneConcatForwarder {
+    extension [A](fixture: ConcatForwarded[A]) {
+      def concat(suffix: IterableOnce[A]): Int = fixture.inner.concat(suffix)
     }
   }
 

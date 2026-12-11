@@ -2,20 +2,24 @@ package com.magaran.nonempty
 
 import scala.quoted.*
 
-/** A type's API, read at compile time, as one entry per method: its name, then each parameter clause's parameter types,
+/** A type's API, read at compile time, as one entry per method: its name, then each parameter clause, in order,
   * normalized so that a forwarder matches the method it forwards:
   *
-  *   - a type is its constructor, aliases resolved, followed by its type arguments, each normalized the same way:
-  *     `A => Boolean` is `scala.Function1[_,scala.Boolean]`, `Iterable[?]` is `scala.collection.Iterable[_]`;
+  *   - a type parameter clause is one `_` per type parameter: `map[B]` is `map[_]`, `toMap[K, V]` is `toMap[_,_]`;
+  *   - a term clause is its parameters' types. A type is its constructor, aliases resolved, followed by its type
+  *     arguments, each normalized the same way: `A => Boolean` is `scala.Function1[_,scala.Boolean]`, `Iterable[?]`
+  *     is `scala.collection.Iterable[_]`;
   *   - a union is its members, normalized, in order: `Array[? <: B] | IterableOnce[B]` is
   *     `scala.Array[_] | scala.collection.IterableOnce[_]`;
   *   - a type parameter, a wildcard, and the [[ApiSurface.Element]] marker a standard collection is read at, are `_`;
-  *   - `using` and `implicit` clauses are left out, and so is an extension method's receiver clause.
+  *   - `using` and `implicit` clauses are left out, and so is an extension method's receiver clause, with the type
+  *     parameters of its `extension` clause.
   *
-  * `scan(_)(scala.Function2[_,_,_])` is `scan(initial)(operation)`; `head` takes no parameter clause; `subsets()` takes
-  * an empty one. Overloads of one name and arity stay apart, `lengthCompare(scala.Int)` from
-  * `lengthCompare(scala.collection.Iterable[_])`, and so do overloads that differ only in a type argument, as the
-  * `flatMap` overloads for each kind of function result do.
+  * `scan[_](_)(scala.Function2[_,_,_])` is `scan[B >: A](initial)(operation)`; `head` takes no parameter clause;
+  * `subsets()` takes an empty one. Overloads of one name and arity stay apart, `lengthCompare(scala.Int)` from
+  * `lengthCompare(scala.collection.Iterable[_])`; so do overloads that differ only in a type argument, as the `flatMap`
+  * overloads for each kind of function result do, and those that differ only in their type parameters, as a `Set`'s
+  * exact `concat(scala.collection.IterableOnce[_])` and widening `concat[_](scala.collection.IterableOnce[_])` do.
   */
 object ApiSurface {
 
@@ -96,17 +100,37 @@ object ApiSurface {
 
   private def entry(using Quotes)(name: String, signature: quotes.reflect.TypeRepr, dropReceiver: Boolean): String = {
     val clauses = parameterClauses(signature)
-    val kept    = if (dropReceiver) clauses.drop(1) else clauses
-    name + kept.map(_.mkString("(", ",", ")")).mkString
+    // An extension's receiver is its first term clause, after the type parameters of its `extension` clause.
+    val kept =
+      if (dropReceiver) {
+        clauses
+          .dropWhile {
+            case Clause.TypeParameters(_) => true
+            case Clause.TermParameters(_) => false
+          }
+          .drop(1)
+      } else clauses
+    name + kept.map(_.rendered).mkString
   }
 
-  private def parameterClauses(using Quotes)(signature: quotes.reflect.TypeRepr): List[List[String]] = {
+  /** One clause of a signature: its type parameters, counted, or its term parameters' types, normalized. */
+  private enum Clause {
+    case TypeParameters(count: Int)
+    case TermParameters(types: List[String])
+
+    def rendered: String = this match {
+      case TypeParameters(count) => List.fill(count)("_").mkString("[", ",", "]")
+      case TermParameters(types) => types.mkString("(", ",", ")")
+    }
+  }
+
+  private def parameterClauses(using Quotes)(signature: quotes.reflect.TypeRepr): List[Clause] = {
     import quotes.reflect.*
     signature match {
-      case poly: PolyType => parameterClauses(poly.resType)
+      case poly: PolyType => Clause.TypeParameters(poly.paramNames.size) :: parameterClauses(poly.resType)
       case method: MethodType =>
         val rest = parameterClauses(method.resType)
-        if (method.isImplicit) rest else method.paramTypes.map(normalize) :: rest
+        if (method.isImplicit) rest else Clause.TermParameters(method.paramTypes.map(normalize)) :: rest
       case _ => Nil
     }
   }

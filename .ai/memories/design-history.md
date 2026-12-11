@@ -162,3 +162,8 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   to `NonEmptySet[NonEmptySet[AnyVal]]`. Fix via marker: `transpose[C >: B]` on one nested receiver per outer, columns
   of outer kind (std `CC[CC[B]]`); Vec rows read in place too. Replaced finding-above wildcard receivers
   (`NonEmptySet[? <: NonEmptySet[? <: B]]`, `NonEmptyVec[NonEmptySet[? <: B]]`) + per-kind `flatMap` / `zip`.
+- P3 (gate merged type-param overloads): `ApiSurface` skipped type param clauses → `NonEmptySet` exact
+  `concat(IterableOnce[A])` + widening `concat[B >: A](IterableOnce[B])` = one entry (std Set's `SetOps` / `IterableOps`
+  pair too) → deleting widening `concat` / `++` passed. Fix: type param clause rendered in place as `[_]` per param;
+  extension's own type params dropped w/ receiver. Fixture: exact + widening overloads vs exact-only forwarder. Gate
+  then passed unchanged: every member's type param count already = std's.
