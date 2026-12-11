@@ -26,9 +26,10 @@ object ApiSurface {
   /** Stands for the element type when a standard collection is read: `publicMethods[Vector[ApiSurface.Element]]`. */
   sealed trait Element
 
-  /** The public, non-deprecated methods of `T` a caller can use, other than those it inherits from `Any`, `AnyRef` and
-    * `Matchable` unchanged. Overrides of `equals`, `hashCode` and `toString` are listed. An `inline` method is not: in
-    * this library, one only refuses a call at compile time ([[refusedMethods]]).
+  /** The public, non-deprecated methods of `T`, other than those it inherits from `Any`, `AnyRef` and `Matchable`
+    * unchanged. Overrides of `equals`, `hashCode` and `toString` are listed, and so are `inline` methods: a standard
+    * one is API a forwarder must cover. This library's own `inline` members only refuse a call
+    * ([[refusedMethods]]), so a reader of this library's surface subtracts them.
     */
   inline def publicMethods[T]: Set[String] = ${ publicMethodsImpl[T] }
 
@@ -69,7 +70,7 @@ object ApiSurface {
     val entries = owner.typeSymbol.methodMembers
       .filter { method =>
         isPublic(method) && !inheritedOwners.contains(method.owner) && !method.isClassConstructor &&
-        !method.hasAnnotation(deprecated) && !method.flags.is(Flags.Inline)
+        !method.hasAnnotation(deprecated)
       }
       .map(method => entry(method.name, owner.memberType(method), dropReceiver = false))
     Expr(entries.toSet)

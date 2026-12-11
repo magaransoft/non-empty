@@ -178,13 +178,16 @@ One entry per overload: arity, type args (`flatMap[_](scala.Function1[_,java.lan
 `concat(scala.collection.IterableOnce[_])` ≠ widening `concat[_](...)`; same for `++`). Dropping type args once
 collapsed overloads + hid the extra `flatMap`s; dropping type param clauses hid a missing widening `concat` (PR #2
 review). `isPublic` = one check for both readers: qualified-private (`private[nonempty]`) forwarder never counts as
-offered. `publicMethods` skips `inline` members (= refusals); `refusedMethods` lists them; `memberNames` = every
-public name, deprecated + `inline` included. `ApiCompletenessSpec`: std − offered − excluded = empty; offered − std
-= listed extras exactly (`zip` NonEmptyIterableOnce, `flatMap` to NonEmptyIterableOnce / Array-or-collection union /
-String, reasons); exclusions all real + not offered; companion extensions = `{flatten[_], transpose[_]}`; marker
-public surface = `IterableOnce`'s, refusals = expected set (both types; Set + `sameElements`); GUARD: every name of
-`IterableOnceExtensionMethods` = a member (offered or refused) of each type → new std extension = gate failure (it
-caught `/:` + `:\` on first run). `equals` / `hashCode()` / `toString()` declared both sides → offered. Fixtures: 2
-unary overloads, 1 forwarded → other missing; 2 `List[String]` / `List[Int]` overloads, 1 forwarded → other missing;
-package-private forwarders → nothing offered. Macro traps: `Symbol.info` = `@experimental` → use
-`owner.memberType(symbol)`; `Symbol ==` needs local `CanEqual`.
+offered. `publicMethods` keeps `inline` members, std side too (a future std `inline` method must be covered);
+spec subtracts our `refusedMethods` from our side (never filter `inline` in the reader: hid std ones, round 4);
+`memberNames` = every public name, deprecated + `inline` included. `ApiCompletenessSpec`: std − offered − excluded =
+empty; offered − std = listed extras exactly (`zip` NonEmptyIterableOnce, `flatMap` to NonEmptyIterableOnce /
+array-or-collection union / string-or-collection union, reasons); exclusions all real + not offered; companion
+extensions = `{flatten[_], transpose[_]}`; marker public surface − refusals = `IterableOnce`'s, refusals = expected
+set (both types; Set + `sameElements`); param names = std's (members, extras, `WithFilter`) / extension's
+(refusals); GUARD: every name of `IterableOnceExtensionMethods` = a member (offered or refused) of each type → new
+std extension = gate failure (it caught `/:` + `:\` on first run). `equals` / `hashCode()` / `toString()` declared
+both sides → offered. Fixtures: 2 unary overloads, 1 forwarded → other missing; 2 `List[String]` / `List[Int]`
+overloads, 1 forwarded → other missing; package-private forwarders → nothing offered; exact + widening `concat`;
+public `inline` method counted. Macro traps: `Symbol.info` = `@experimental` → use `owner.memberType(symbol)`;
+`Symbol ==` needs local `CanEqual`.

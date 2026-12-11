@@ -275,3 +275,6 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   every `IterableOnce`-arg forwarder (19 sites); std-receiver direction documented (`.toVector`). Tests: hash count 0
   (set `++` / `concat`), allocation < 64 KB via `com.sun.management.ThreadMXBean` (cancels if unsupported). Both
   verified failing w/ unwrapping disabled (8,190 calls; 610,136 B).
+- P3 (gate hid std `inline` methods): round-4 `IterableOnce` change filtered `Flags.Inline` in `publicMethods` for
+  every type → a future public `inline` std method would pass unforwarded (fixture: `inline def positions` vs empty
+  trait = no diff). Fix: reader keeps `inline`; spec subtracts `refusedMethods` on our side + marker. Fixture pinned.

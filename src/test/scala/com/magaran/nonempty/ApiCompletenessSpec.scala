@@ -130,6 +130,12 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
     it("counts only the public forwarders as offered") {
       ApiSurface.extensionMethods[ApiCompletenessSpec.PackagePrivateForwarder.type] shouldBe empty
     }
+
+    it("reads a public inline method as API, so a standard one cannot go unforwarded") {
+      val api     = ApiSurface.publicMethods[ApiCompletenessSpec.WithInlineMethod]
+      val offered = ApiSurface.publicMethods[ApiCompletenessSpec.WithoutInlineMethod]
+      api.diff(offered) shouldBe Set("positions")
+    }
   }
 
   describe("infix declarations") {
@@ -149,7 +155,7 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
 
   describe("NonEmptyIterableOnce") {
     it("brings no method beyond IterableOnce's, only refusals") {
-      ApiSurface.publicMethods[NonEmptyIterableOnce[ApiSurface.Element]] shouldBe
+      ApiSurface.publicMethods[NonEmptyIterableOnce[ApiSurface.Element]] -- refusedOnBoth shouldBe
         ApiSurface.publicMethods[IterableOnce[ApiSurface.Element]]
       ApiSurface.refusedMethods[NonEmptyIterableOnce[ApiSurface.Element]] shouldBe refusedOnBoth
     }
@@ -158,7 +164,9 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
   describe("NonEmptyVec") {
     val vectorApi = ApiSurface.publicMethods[Vector[ApiSurface.Element]]
     val offered =
-      ApiSurface.publicMethods[NonEmptyVec[ApiSurface.Element]] ++ ApiSurface.extensionMethods[NonEmptyVec.type]
+      ApiSurface.publicMethods[NonEmptyVec[ApiSurface.Element]] -- ApiSurface
+        .refusedMethods[NonEmptyVec[ApiSurface.Element]] ++
+        ApiSurface.extensionMethods[NonEmptyVec.type]
     val excluded = meaningless ++ plumbing + ("className" -> "the name toString prints, not an operation")
     val extras   = extraOverloads
 
@@ -226,7 +234,9 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
   describe("NonEmptySet") {
     val setApi = ApiSurface.publicMethods[Set[ApiSurface.Element]]
     val offered =
-      ApiSurface.publicMethods[NonEmptySet[ApiSurface.Element]] ++ ApiSurface.extensionMethods[NonEmptySet.type]
+      ApiSurface.publicMethods[NonEmptySet[ApiSurface.Element]] -- ApiSurface
+        .refusedMethods[NonEmptySet[ApiSurface.Element]] ++
+        ApiSurface.extensionMethods[NonEmptySet.type]
     val excluded = meaningless ++ plumbing
     val extras   = extraOverloads
 
@@ -354,6 +364,14 @@ object ApiCompletenessSpec {
       def concat(suffix: IterableOnce[A]): Int = fixture.inner.concat(suffix)
     }
   }
+
+  /** A callable public `inline` method, as a later standard library could add one. */
+  final class WithInlineMethod {
+    inline def positions: Vector[Int] = Vector(0)
+  }
+
+  /** The same surface without it. */
+  trait WithoutInlineMethod
 
   /** Forwards both overloads, but only to this package: no consumer can call either. */
   object PackagePrivateForwarder {
