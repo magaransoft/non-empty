@@ -8,6 +8,11 @@ Owner (2026-12-11): history kept so rejected decisions aren't revisited. Per dec
 options (why, evidence) → reopen ONLY IF (new fact). Reversal = listed. Proposal matching a rejected option w/o
 the reopen fact → don't propose; cite entry. Dated rounds below = full story.
 
+Owner (2026-12-11, end of round 4): design CONVERGED. Final wrapper classes over std instances, one parent
+`NonEmptyIterableOnce` (`IterableOnce` + compile-time refusals) = right balance: std compatibility where it takes
+`IterableOnce`, useless methods refused; much simpler than the opaque-type version. Later review findings → fixes
+within this design; reshape only on a register reopen fact.
+
 1. **Representation** → final class wrapping std instance. Rejected: opaque type + extensions (extension overloads
    don't resolve on lambda result → `flatMap` via type class → lost std `flatMap[B]` + array / string conversion;
    round 2, probed); opaque `<: Vector[A]` (Vector members shadow own `head` / `map`; initial); copy `Vector` /
