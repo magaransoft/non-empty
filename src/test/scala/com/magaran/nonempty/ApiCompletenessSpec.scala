@@ -14,17 +14,17 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
 
   /** Methods that only make sense on a collection that may be empty: their answer is fixed on a non-empty one. */
   private val meaningless: Map[String, String] = Map(
-    "isEmpty"                            -> "always false",
-    "nonEmpty"                           -> "always true",
-    "headOption"                         -> "always Some: use head",
-    "lastOption"                         -> "always Some: use last",
-    "maxOption"                          -> "always Some: use max",
-    "minOption"                          -> "always Some: use min",
-    "maxByOption(scala.Function1)"       -> "always Some: use maxBy",
-    "minByOption(scala.Function1)"       -> "always Some: use minBy",
-    "reduceOption(scala.Function2)"      -> "always Some: use reduce",
-    "reduceLeftOption(scala.Function2)"  -> "always Some: use reduceLeft",
-    "reduceRightOption(scala.Function2)" -> "always Some: use reduceRight",
+    "isEmpty"                                   -> "always false",
+    "nonEmpty"                                  -> "always true",
+    "headOption"                                -> "always Some: use head",
+    "lastOption"                                -> "always Some: use last",
+    "maxOption"                                 -> "always Some: use max",
+    "minOption"                                 -> "always Some: use min",
+    "maxByOption(scala.Function1[_,_])"         -> "always Some: use maxBy",
+    "minByOption(scala.Function1[_,_])"         -> "always Some: use minBy",
+    "reduceOption(scala.Function2[_,_,_])"      -> "always Some: use reduce",
+    "reduceLeftOption(scala.Function2[_,_,_])"  -> "always Some: use reduceLeft",
+    "reduceRightOption(scala.Function2[_,_,_])" -> "always Some: use reduceRight",
   )
 
   /** Members that are object or collection plumbing rather than operations on the elements. */
@@ -35,10 +35,20 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
     "isTraversableAgain"  -> "always true for an immutable collection",
   )
 
-  /** Overloads the standard collection lacks, offered because they give a more precise result type. */
-  private val nonEmptyZips: Map[String, String] = Map(
-    "zip(com.magaran.nonempty.NonEmptyVec)" -> "zipping with a non-empty collection gives a non-empty result",
-    "zip(com.magaran.nonempty.NonEmptySet)" -> "zipping with a non-empty collection gives a non-empty result",
+  /** Overloads the standard collection lacks: those that give a more precise result type, and those that take an array
+    * or a string, which the standard `flatMap` takes through a conversion that no overloaded method applies.
+    */
+  private val extraOverloads: Map[String, String] = Map(
+    "zip(com.magaran.nonempty.NonEmptyVec[_])" -> "zipping with a non-empty collection gives a non-empty result",
+    "zip(com.magaran.nonempty.NonEmptySet[_])" -> "zipping with a non-empty collection gives a non-empty result",
+    "flatMap(scala.Function1[_,com.magaran.nonempty.NonEmptyVec[_]])" ->
+      "flat-mapping to non-empty collections gives a non-empty result",
+    "flatMap(scala.Function1[_,com.magaran.nonempty.NonEmptySet[_]])" ->
+      "flat-mapping to non-empty collections gives a non-empty result",
+    "flatMap(scala.Function1[_,scala.Array[_]])" ->
+      "the standard flatMap converts an array result, which an overloaded method cannot",
+    "flatMap(scala.Function1[_,java.lang.String])" ->
+      "the standard flatMap converts a string result, which an overloaded method cannot",
   )
 
   describe("ApiSurface") {
@@ -48,6 +58,20 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
       api shouldBe Set("measure(scala.Int)", "measure(java.lang.String)")
       api.diff(offered) shouldBe Set("measure(java.lang.String)")
       offered.diff(api) shouldBe empty
+    }
+
+    it("tells overloads that differ only in a type argument apart") {
+      val api     = ApiSurface.publicMethods[ApiCompletenessSpec.TwoListOverloads]
+      val offered = ApiSurface.extensionMethods[ApiCompletenessSpec.OneListForwarder.type]
+      api shouldBe Set(
+        "emit(scala.collection.immutable.List[java.lang.String])",
+        "emit(scala.collection.immutable.List[scala.Int])",
+      )
+      api.diff(offered) shouldBe Set("emit(scala.collection.immutable.List[java.lang.String])")
+    }
+
+    it("counts only the public forwarders as offered") {
+      ApiSurface.extensionMethods[ApiCompletenessSpec.PackagePrivateForwarder.type] shouldBe empty
     }
   }
 
@@ -71,7 +95,7 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
     val offered =
       ApiSurface.publicMethods[NonEmptyVec[ApiSurface.Element]] ++ ApiSurface.extensionMethods[NonEmptyVec.type]
     val excluded = meaningless ++ plumbing + ("className" -> "the name toString prints, not an operation")
-    val extras   = nonEmptyZips
+    val extras   = extraOverloads
 
     it("declares only flatten and transpose as extension methods, in its companion") {
       ApiSurface.extensionMethods[NonEmptyVec.type] shouldBe Set("flatten", "transpose")
@@ -79,13 +103,13 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
 
     it("reads both surfaces, one entry per overload") {
       val sample = Set(
-        "map(scala.Function1)",
-        "scan(_)(scala.Function2)",
+        "map(scala.Function1[_,_])",
+        "scan(_)(scala.Function2[_,_,_])",
         "head",
         "indexOf(_)",
         "indexOf(_,scala.Int)",
         "lengthCompare(scala.Int)",
-        "lengthCompare(scala.collection.Iterable)",
+        "lengthCompare(scala.collection.Iterable[_])",
       )
       sample.diff(vectorApi) shouldBe empty
       sample.diff(offered) shouldBe empty
@@ -110,7 +134,7 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
     val offered =
       ApiSurface.publicMethods[NonEmptySet[ApiSurface.Element]] ++ ApiSurface.extensionMethods[NonEmptySet.type]
     val excluded = meaningless ++ plumbing
-    val extras   = nonEmptyZips
+    val extras   = extraOverloads
 
     it("declares only flatten and transpose as extension methods, in its companion") {
       ApiSurface.extensionMethods[NonEmptySet.type] shouldBe Set("flatten", "transpose")
@@ -118,12 +142,12 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
 
     it("reads both surfaces, one entry per overload") {
       val sample = Set(
-        "map(scala.Function1)",
+        "map(scala.Function1[_,_])",
         "apply(_)",
         "subsets()",
         "subsets(scala.Int)",
         "head",
-        "++(scala.collection.IterableOnce)"
+        "++(scala.collection.IterableOnce[_])"
       )
       sample.diff(setApi) shouldBe empty
       sample.diff(offered) shouldBe empty
@@ -166,6 +190,32 @@ object ApiCompletenessSpec {
   object OneForwarder {
     extension (fixture: Forwarded) {
       def measure(count: Int): Int = fixture.inner.measure(count)
+    }
+  }
+
+  /** Two overloads that differ only in their parameter's type argument, kept apart on the JVM by `@targetName`. */
+  final class TwoListOverloads {
+    @scala.annotation.targetName("emitTexts")
+    def emit(texts: List[String]): Int = texts.size
+    def emit(numbers: List[Int]): Int  = numbers.size
+  }
+
+  /** Wraps the class, so its forwarders are extensions that a member of the same name cannot shadow. */
+  final class ListForwarded(val inner: TwoListOverloads)
+
+  /** Forwards the `List[Int]` overload only. */
+  object OneListForwarder {
+    extension (fixture: ListForwarded) {
+      def emit(numbers: List[Int]): Int = fixture.inner.emit(numbers)
+    }
+  }
+
+  /** Forwards both overloads, but only to this package: no consumer can call either. */
+  object PackagePrivateForwarder {
+    extension (fixture: ListForwarded) {
+      private[nonempty] def emit(numbers: List[Int]): Int = fixture.inner.emit(numbers)
+      @scala.annotation.targetName("emitTexts")
+      private[nonempty] def emit(texts: List[String]): Int = fixture.inner.emit(texts)
     }
   }
 }

@@ -113,11 +113,15 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
 ## Completeness test
 
 `ApiSurface` macro reads `Vector[Element]` / `Set[Element]` public non-deprecated methods vs `NonEmptyX[Element]`
-public members + companion extensions, as `name(param types)(...)`: type constructor only (aliases dealiased →
-`ImpureFunction1` = `scala.Function1`), type params + `Element` marker = `_`, using / implicit + receiver clauses
-dropped. One entry per overload (`lengthCompare(scala.Int)` ≠ `lengthCompare(scala.collection.Iterable)`).
-`ApiCompletenessSpec`: std − offered − excluded = empty; offered − std = listed extras exactly
-(`zip(com.magaran.nonempty.NonEmptyVec)`, `zip(com.magaran.nonempty.NonEmptySet)`, reasons); exclusions all real + not
-offered; companion extensions = `{flatten, transpose}`. `equals` / `hashCode()` / `toString()` declared both sides →
-offered. Fixture: 2 unary overloads, 1 forwarded → only the other missing. Macro traps: `Symbol.info` =
-`@experimental` → use `owner.memberType(symbol)`; `Symbol ==` needs local `CanEqual`.
+public members + companion PUBLIC extensions, as `name(param types)(...)`: constructor + normalized type args (aliases
+dealiased → `ImpureFunction1` = `scala.Function1`; `A => Boolean` = `scala.Function1[_,scala.Boolean]`), type params +
+wildcards + `Element` marker = `_`, using / implicit + receiver clauses dropped. One entry per overload, arity AND type
+args (`flatMap(scala.Function1[_,scala.Array[_]])` ≠ `flatMap(scala.Function1[_,java.lang.String])`); dropping type
+args once collapsed overloads + hid the extra `flatMap`s (PR #2 review). `isPublic` = one check for both readers:
+qualified-private (`private[nonempty]`) forwarder never counts as offered. `ApiCompletenessSpec`: std − offered −
+excluded = empty; offered − std = listed extras exactly (`zip` NonEmptyVec / NonEmptySet, `flatMap` to NonEmptyVec /
+NonEmptySet / Array / String, reasons); exclusions all real + not offered; companion extensions = `{flatten,
+transpose}`. `equals` / `hashCode()` / `toString()` declared both sides → offered. Fixtures: 2 unary overloads, 1
+forwarded → other missing; 2 `List[String]` / `List[Int]` overloads, 1 forwarded → other missing; package-private
+forwarders → nothing offered. Macro traps: `Symbol.info` = `@experimental` → use `owner.memberType(symbol)`; `Symbol
+==` needs local `CanEqual`.

@@ -5,14 +5,15 @@ import scala.quoted.*
 /** A type's API, read at compile time, as one entry per method: its name, then each parameter clause's parameter types,
   * normalized so that a forwarder matches the method it forwards:
   *
-  *   - only the type constructor counts, aliases resolved: `Iterable[?]` and `scala.collection.Iterable[B]` are both
-  *     `scala.collection.Iterable`;
-  *   - a type parameter, and the [[ApiSurface.Element]] marker a standard collection is read at, are `_`;
+  *   - a type is its constructor, aliases resolved, followed by its type arguments, each normalized the same way:
+  *     `A => Boolean` is `scala.Function1[_,scala.Boolean]`, `Iterable[?]` is `scala.collection.Iterable[_]`;
+  *   - a type parameter, a wildcard, and the [[ApiSurface.Element]] marker a standard collection is read at, are `_`;
   *   - `using` and `implicit` clauses are left out, and so is an extension method's receiver clause.
   *
-  * `scan(_)(scala.Function2)` is `scan(initial)(operation)`; `head` takes no parameter clause; `subsets()` takes an
-  * empty one. Overloads of one name and arity stay apart: `lengthCompare(scala.Int)`,
-  * `lengthCompare(scala.collection.Iterable)`.
+  * `scan(_)(scala.Function2[_,_,_])` is `scan(initial)(operation)`; `head` takes no parameter clause; `subsets()` takes
+  * an empty one. Overloads of one name and arity stay apart, `lengthCompare(scala.Int)` from
+  * `lengthCompare(scala.collection.Iterable[_])`, and so do overloads that differ only in a type argument, as the
+  * `flatMap` overloads for each kind of function result do.
   */
 object ApiSurface {
 
@@ -24,7 +25,7 @@ object ApiSurface {
     */
   inline def publicMethods[T]: Set[String] = ${ publicMethodsImpl[T] }
 
-  /** The extension methods declared in the object whose singleton type is `T`. */
+  /** The public extension methods declared in the object whose singleton type is `T`: what a consumer can call. */
   inline def extensionMethods[T]: Set[String] = ${ extensionMethodsImpl[T] }
 
   /** The alphanumeric extension methods of the object whose singleton type is `T` that take a parameter but are not
@@ -43,10 +44,8 @@ object ApiSurface {
     val inheritedOwners = Set(defn.AnyClass, defn.ObjectClass, TypeRepr.of[Matchable].typeSymbol)
     val entries = owner.typeSymbol.methodMembers
       .filter { method =>
-        !method.flags.is(Flags.Private) && !method.flags.is(Flags.Protected) && !method.flags.is(Flags.Local) &&
-        !method.flags.is(Flags.Synthetic) && !method.flags.is(Flags.Artifact) && method.privateWithin.isEmpty &&
-        method.protectedWithin.isEmpty && !inheritedOwners.contains(method.owner) && !method.isClassConstructor &&
-        !method.hasAnnotation(deprecated) && !method.name.contains("$")
+        isPublic(method) && !inheritedOwners.contains(method.owner) && !method.isClassConstructor &&
+        !method.hasAnnotation(deprecated)
       }
       .map(method => entry(method.name, owner.memberType(method), dropReceiver = false))
     Expr(entries.toSet)
@@ -56,9 +55,17 @@ object ApiSurface {
     import quotes.reflect.*
     val owner = TypeRepr.of[T]
     val entries = owner.typeSymbol.declaredMethods
-      .filter(_.flags.is(Flags.ExtensionMethod))
+      .filter(method => method.flags.is(Flags.ExtensionMethod) && isPublic(method))
       .map(method => entry(method.name, owner.memberType(method), dropReceiver = true))
     Expr(entries.toSet)
+  }
+
+  // Callable from outside the library: no access restriction, qualified or not, and nothing the compiler generated.
+  private def isPublic(using Quotes)(method: quotes.reflect.Symbol): Boolean = {
+    import quotes.reflect.*
+    !method.flags.is(Flags.Private) && !method.flags.is(Flags.Protected) && !method.flags.is(Flags.Local) &&
+    !method.flags.is(Flags.Synthetic) && !method.flags.is(Flags.Artifact) && method.privateWithin.isEmpty &&
+    method.protectedWithin.isEmpty && !method.name.contains("$")
   }
 
   private def notInfixExtensionsImpl[T: Type](using Quotes): Expr[Set[String]] = {
@@ -107,9 +114,11 @@ object ApiSurface {
     given CanEqual[Symbol, Symbol] = CanEqual.derived
     val element                    = TypeRepr.of[Element].typeSymbol
     parameterType.dealias match {
-      case AnnotatedType(underlying, _)          => normalize(underlying)
-      case ByNameType(underlying)                => "=> " + normalize(underlying)
-      case AppliedType(constructor, _)           => normalize(constructor)
+      case AnnotatedType(underlying, _) => normalize(underlying)
+      case ByNameType(underlying)       => "=> " + normalize(underlying)
+      case AppliedType(constructor, arguments) =>
+        normalize(constructor) + arguments.map(normalize).mkString("[", ",", "]")
+      case _: TypeBounds                         => "_"
       case _: ParamRef                           => "_"
       case other if other.typeSymbol.isTypeParam => "_"
       case other if other.typeSymbol == element  => "_"

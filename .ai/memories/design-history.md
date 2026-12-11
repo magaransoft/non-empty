@@ -114,3 +114,7 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   `toSet` (overloaded nullary method → selection on result doesn't resolve), extension `flatten` / `transpose`
   (member overloads differing only in context param = ambiguous). Explicit `flatMap[B]` restored (thread 4a). Behavior
   specs passed unchanged, except 2 lines flipped from the two-type-arg workaround.
+- P2 (completeness gate overloads): `normalize` dropped type args + extension reader took package-private forwarders →
+  fixture `emit(List[String])` + `emit(List[Int])` w/ only a `private[nonempty]` forwarder passed. Fix: keep
+  normalized type args, one `isPublic` check for members + extensions. Surfaced the extra `flatMap` overloads (all
+  had collapsed into std's `flatMap(scala.Function1)`), now listed w/ reasons.
