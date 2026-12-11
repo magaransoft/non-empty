@@ -18,11 +18,12 @@ import com.magaran.nonempty.NonEmptyIterableOnce.unwrapped
 
 /** A `Vector` that holds at least one element.
   *
-  * A final class around a `Vector`, extending no collection trait: it is not a `Vector`, a `Seq` or an `Iterable`, so
-  * a method that takes one of those receives `.toVector`, which is the wrapped vector itself, no copy. There is no
-  * implicit conversion. The standard traits would bring the methods this type leaves out, and fix the result type of
-  * operators such as `:+` and `++`, which are final there, to a plain collection. Its one parent is the marker class
-  * [[NonEmptyIterableOnce]], which brings no method.
+  * A final class around a `Vector`, and an `IterableOnce` through its one parent, [[NonEmptyIterableOnce]]: it goes
+  * wherever the standard library takes an `IterableOnce`. Its parent adds no method of its own, only compile-time
+  * refusals of the deprecated ones every `IterableOnce` gets. It is not a `Vector`, a `Seq` or an `Iterable`, so a
+  * method that takes one of those receives `.toVector`, which is the wrapped vector itself, no copy. There is no
+  * implicit conversion. Those traits would bring the methods this type leaves out, and fix the result type of
+  * operators such as `:+` and `++`, which are final there, to a plain collection.
   *
   * Every public `Vector` method is a member of the same name, with the most precise result type the non-emptiness
   * allows. One that provably keeps an element returns a `NonEmptyVec` (`map`, `distinct`, `sortBy`, `appended`, ...);

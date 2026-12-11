@@ -61,6 +61,31 @@ class TypeBoundariesSpec extends AnyFunSpec with Matchers {
       ) should include("use destination ++= elements")
     }
 
+    it("names a replacement that compiles on a value typed as the parent too") {
+      messages(typeCheckErrors("(NonEmptyVec(1, 2): NonEmptyIterableOnce[Int]).reduceOption(_ + _)")) should include(
+        "iterator.reduce on a NonEmptyIterableOnce"
+      )
+      messages(typeCheckErrors("(NonEmptyVec(1, 2): NonEmptyIterableOnce[Int]).toIterable")) should include(
+        "iterator.to(Iterable) on a NonEmptyIterableOnce"
+      )
+      messages(typeCheckErrors("(0 /: (NonEmptyVec(1, 2): NonEmptyIterableOnce[Int]))(_ + _)")) should include(
+        "iterator.foldLeft on a NonEmptyIterableOnce"
+      )
+    }
+
+    it("compiles those replacements on a value typed as the parent, with no deprecated call (control)") {
+      // This file compiles with -deprecation and -Werror: a replacement that reached a deprecated extension would fail.
+      val parent: NonEmptyIterableOnce[Int] = NonEmptyVec(1, 2)
+      parent.iterator.reduce(_ + _) shouldBe 3
+      parent.iterator.reduceLeft(_ + _) shouldBe 3
+      parent.iterator.reduceRight(_ + _) shouldBe 3
+      parent.iterator.to(Iterable).toList shouldBe List(1, 2)
+      parent.iterator.to(LazyList).toList shouldBe List(1, 2)
+      parent.iterator.foldLeft(0)(_ + _) shouldBe 3
+      parent.iterator.foldRight(0)(_ + _) shouldBe 3
+      (scala.collection.mutable.Buffer.empty[Int] ++= parent).toList shouldBe List(1, 2)
+    }
+
     it("answers them as any IterableOnce does where it is taken as one: the refusal binds only to its own type") {
       // Code that takes a plain IterableOnce calls the standard deprecated extensions, which read the elements.
       @annotation.nowarn("cat=deprecation")

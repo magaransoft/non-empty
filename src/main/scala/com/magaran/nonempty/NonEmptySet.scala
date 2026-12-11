@@ -21,11 +21,12 @@ import com.magaran.nonempty.NonEmptyIterableOnce.unwrapped
   * set included, so equality, hashing and membership use the elements' own `==` and `##`. The standard operations
   * on such a set give such a set, so every result keeps it.
   *
-  * A final class around a `Set`, extending no collection trait: it is not a `Set` or an `Iterable`, so a method that
+  * A final class around a `Set`, and an `IterableOnce` through its one parent, [[NonEmptyIterableOnce]]: it goes
+  * wherever the standard library takes an `IterableOnce`. Its parent adds no method of its own, only compile-time
+  * refusals of the deprecated ones every `IterableOnce` gets. It is not a `Set` or an `Iterable`, so a method that
   * takes one of those receives `.toSet`, which is the wrapped set itself. There is no implicit conversion. Invariant,
-  * like `Set`. The standard traits would bring the methods this type leaves out, and fix the result type of operators
-  * such as `+` and `++`, which are final there, to a plain `Set`. Its one parent is the marker class
-  * [[NonEmptyIterableOnce]], which brings no method.
+  * like `Set`. Those traits would bring the methods this type leaves out, and fix the result type of operators such
+  * as `+` and `++`, which are final there, to a plain `Set`.
   *
   * Every public `Set` method is a member of the same name, with the most precise result type the non-emptiness allows.
   * One that provably keeps an element returns a `NonEmptySet` (`map`, `incl`, `union`, ...); one that can remove every

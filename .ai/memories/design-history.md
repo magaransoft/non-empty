@@ -278,3 +278,7 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
 - P3 (gate hid std `inline` methods): round-4 `IterableOnce` change filtered `Flags.Inline` in `publicMethods` for
   every type → a future public `inline` std method would pass unforwarded (fixture: `inline def positions` vs empty
   trait = no diff). Fix: reader keeps `inline`; spec subtracts `refusedMethods` on our side + marker. Fixture pinned.
+- P3 (refusal advice + stale scaladoc): on `xs: NonEmptyIterableOnce[Int]`, advised `reduce` / `to(Iterable)` /
+  `foldLeft` = deprecated extensions (fail under `-Werror`; probed); class docs still said "no collection trait" /
+  marker "brings no method". Owner: messages name member + `iterator.X` form for the marker; docs rewritten. Pins +
+  control (real calls in `TypeBoundariesSpec`, which compiles w/ `-deprecation -Werror`).

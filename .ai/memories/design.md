@@ -26,11 +26,14 @@ BEFORE proposing a change here.
   ours. On marker (both types + marker-typed values): `isEmpty`, `nonEmpty`, `reduceOption`, `reduceLeftOption`,
   `reduceRightOption`, `toIterator`, `toStream`, `toIterable`, `toTraversable`, `copyToBuffer`, `/:`, `:\`. On
   `NonEmptySet` only: `sameElements` (Set has no member, only the extension; Vec has a real one). Result `Nothing`
-  (never compiles at a call; avoids naming deprecated `Stream`). Signatures ≥ as permissive as the extension's (else a
-  rejected member call falls to the extension). Works ONLY because these names are extension-only in std: no override
-  → no retained runtime copy. Generic code taking plain `IterableOnce` → std deprecated extensions run, answer
-  correctly (probed: `isEmpty=false`, `reduceOption=Some`). NEVER `inline` error override of an INHERITED concrete
-  member: retained for dispatch → error fires at definition (probed) → why full `Seq` / `Set` hierarchy can't refuse.
+  (never compiles at a call; avoids naming deprecated `Stream`). Messages name BOTH replacements: the member (`use
+  reduce`) + the `iterator` form for a marker-typed value (`or iterator.reduce on a NonEmptyIterableOnce`), since on
+  the marker `reduce` / `to` / `foldLeft` = deprecated extension again (round 4). Literals split w/ `+` (constant).
+  Signatures ≥ as permissive as the extension's (else a rejected member call falls to the extension). Works ONLY
+  because these names are extension-only in std: no override → no retained runtime copy. Generic code taking plain
+  `IterableOnce` → std deprecated extensions run, answer correctly (probed: `isEmpty=false`, `reduceOption=Some`).
+  NEVER `inline` error override of an INHERITED concrete member: retained for dispatch → error fires at definition
+  (probed) → why full `Seq` / `Set` hierarchy can't refuse.
 - `NonEmptySet` = behavior of `Set(...)` (owner, PR #2 round 3: "must match the behavior of scala Sets created with
   Set.apply"). Wraps ONLY what `Set(...)` builds: `Set1`-`Set4` / `HashSet`. `parse` / `unsafeFrom` rebuild rest
   (sorted, custom equality, `ListSet`, map key sets) → equality, `##`, membership = elements' `==` / `##`, equal sets
