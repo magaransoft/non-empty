@@ -48,9 +48,12 @@ the reopen fact → don't propose; cite entry. Dated rounds below = full story.
     `toSet[B]`: selection on overloaded nullary result fails); `inline` `summonFrom` (needed only while sorted sets
     were kept; gone round 3); explicit `asInstanceOf` (std route vets it; one cast kept in lib, `setOf`).
 11. **`flatMap` overloads** → `IterableOnce` (std signature, JVM name, `WithFilter` override) + `NonEmptyIterableOnce`
-    + `Array[? <: B] | IterableOnce[B]` + `[B >: Char](String)`. Rejected: `FlatMapResult` type class (opaque era; lost
-    std forms); catch-all conversion instance (priority games, Scala 3 discourages); plain `Array[B]` overload
-    (invariant, no mixed branches); `Char`-fixed string overload (no `flatMap[Char]`, no widening).
+    + `Array[? <: B] | IterableOnce[B]` + `[B >: Char](String | Array[? <: B] | IterableOnce[B])`. Rejected:
+    `FlatMapResult` type class (opaque era; lost std forms); catch-all conversion instance (priority games, Scala 3
+    discourages); plain `Array[B]` overload (invariant, no mixed branches); `Char`-fixed string overload (no
+    `flatMap[Char]`, no widening); string-only overload (no string-or-list branches, round 4); string in the bound-free
+    union (no `Char` bound → `flatMap[Int](... else "x")` unsound); one union w/ `Char` bound for all (array of `Int`
+    would infer `AnyVal`).
 12. **Context params** → `using`. Rejected: `implicit` clauses mirroring std (`-source:future` rejects).
 13. **`Seq` / `Set` / `Iterable`-typed params** (`union`, `diff`, `subsetOf`, `endsWith`, `lazyZip`, ...) → still need
     `.toVector` / `.toSet`. Weighed round 3 before `IterableOnce`: ~40 `NonEmptyIterableOnce` overloads (API bloat,
@@ -250,3 +253,9 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   `ApiSurface.parameterNames` (term + context clauses, `(using name)`); renames driven by its mismatch list (88 Vec,
   64 Set, 6 refusals, 4 per `WithFilter`). Regression: named refusals (both types + marker receiver), named
   std-spelling calls reach members (`map`, `filter`, `foldLeft`, `indexOf` / `contains`, `max(using ord)`).
+- P2 (`flatMap` string on some branches): `Vector("a", "").flatMap(s => if (s.isEmpty) List('!') else s)` compiles
+  (std converts each branch); ours: string overload needed every branch a string, array union had no string →
+  "None of the overloaded alternatives" (`Array('!')` branch + guarded `NonEmptySet` too). Owner: string-only overload
+  → `[B >: Char](A => String | Array[? <: B] | IterableOnce[B])`; bound-free array union kept (more specific →
+  array-only lambda keeps `Int`). Probed under app options. Helper `collectionOrString` delegates non-string to
+  `collectionOf`, no `@unchecked` needed.

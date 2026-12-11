@@ -118,13 +118,16 @@ BEFORE proposing a change here.
   beside general (evidence `A => IterableOnce[B]` now found for our rows) → nested receiver more specific → wins.
 - `flatMap` overloads: `A => IterableOnce[B]` → plain; `A => NonEmptyIterableOnce[B]` → non-empty (either kind;
   covariance widens by expected type: `val all: NonEmptySet[Animal] = nes.flatMap(_ => dogs)`); `A => Array[? <: B] |
-  IterableOnce[B]` + `[B >: Char](A => String)` → plain. Wildcard on invariant `Array` → explicit
-  `flatMap[AnyVal](_ => ints)`; explicit `flatMap[B]` = std's form. `B >: Char` → `flatMap[Char]` + `Set[AnyVal]`
-  expected. Union + `String` overloads needed: overloaded method → Scala converts no lambda result (std's single
-  `IterableOnce` signature converts branch by branch). Union = arrays alone + mixed branches (`if (c) Array(n) else
-  Nil`); plain collection → `IterableOnce` overload (more specific). `NonEmptyVec.collectionOf` (`private[nonempty]`,
-  shared both types + `WithFilter`s) matches union → wrap w/o copy (`ArraySeq.unsafeWrapArray`, `new WrappedString`),
-  never rely on implicit conversion. Non-collection → "None of the overloaded alternatives of method flatMap" (pinned).
+  IterableOnce[B]` + `[B >: Char](A => String | Array[? <: B] | IterableOnce[B])` → plain. Wildcard on invariant
+  `Array` → explicit `flatMap[AnyVal](_ => ints)`; explicit `flatMap[B]` = std's form. `B >: Char` → `flatMap[Char]` +
+  `Set[AnyVal]` expected. Unions needed: overloaded method → Scala converts no lambda result (std's single
+  `IterableOnce` signature converts branch by branch). Arrays / strings alone or on some branches beside collections
+  (`if (c) Array(n) else Nil`, `if (s.isEmpty) List('!') else s`). String in its own union: `Char` bound needed only
+  there (else `flatMap[Int](... else "x")` unsound); string-free union more specific → array-only lambda keeps `Int`.
+  Plain collection → `IterableOnce` overload (most specific). `NonEmptyVec.collectionOf` / `collectionOrString`
+  (`private[nonempty]`, shared both types + `WithFilter`s) match unions → wrap w/o copy (`ArraySeq.unsafeWrapArray`,
+  `new WrappedString`), never rely on implicit conversion. Non-collection → "None of the overloaded alternatives of
+  method flatMap" (pinned).
 - `flatten` / `transpose` = ONLY extensions in lib, in companion: result depends on element type; member overloads
   differing only in a context param → "Ambiguous overload" (probed: `using` + `implicit` alike). Class declares NO
   member of either name (would hide them). Nested receiver = ONE block per outer:
@@ -148,7 +151,7 @@ BEFORE proposing a change here.
 - `for ... yield` keeps non-empty type (members `map` / `flatMap`). Guard → `withFilter` → own
   `NonEmptyVec.WithFilter[+A]` / `NonEmptySet.WithFilter[A]` EXTENDS std `scala.collection.WithFilter[A, Vector |
   Set]` (std type + `Serializable`, `@SerialVersionUID(1L)`; PR #2 review) → plain results. Its `flatMap`: std's
-  `IterableOnce` one keeps JVM name `flatMap`; `NonEmptyIterableOnce` + `Array`-or-collection union + `String`
+  `IterableOnce` one keeps JVM name `flatMap`; `NonEmptyIterableOnce` + `Array`-or-collection + string-or-collection
   overloads `@targetName`. Same one allocation per guard as std.
 - Specs assert result types on un-ascribed `val`s too (`val x = ...; val typed: T = x`): ascribed-only specs hid an
   overload ambiguity once.

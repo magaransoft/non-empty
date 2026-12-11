@@ -260,6 +260,23 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
       inferredStringsTyped shouldBe Vector('a', 'b', 'c')
     }
 
+    it("flat-maps to a string on some branches and a collection or an array on others, as Vector does") {
+      val words                        = NonEmptyVec("a", "")
+      val withList                     = words.flatMap(word => if (word.isEmpty) List('!') else word)
+      val withListTyped: Vector[Char]  = withList
+      val withArray                    = words.flatMap(word => if (word.isEmpty) Array('!') else word)
+      val withArrayTyped: Vector[Char] = withArray
+      val guarded =
+        words.withFilter(_ => true).flatMap(word => if (word.isEmpty) List('!') else word)
+      val guardedTyped: Vector[Char] = guarded
+      withListTyped shouldBe Vector("a", "").flatMap(word => if (word.isEmpty) List('!') else word)
+      withArrayTyped shouldBe Vector('a', '!')
+      guardedTyped shouldBe Vector('a', '!')
+      val arrays                   = numbers.flatMap(number => Array(number))
+      val arraysTyped: Vector[Int] = arrays
+      arraysTyped shouldBe vector
+    }
+
     it("flat-maps to strings and arrays at a wider type, and to arrays on some branches, as Vector does") {
       // Strict equality has no CanEqual for AnyVal: the results are compared here only.
       given CanEqual[AnyVal, AnyVal]          = CanEqual.derived

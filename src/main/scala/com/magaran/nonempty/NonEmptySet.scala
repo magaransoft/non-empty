@@ -2,7 +2,6 @@ package com.magaran.nonempty
 
 import scala.annotation.targetName
 import scala.collection.immutable.HashSet
-import scala.collection.immutable.WrappedString
 import scala.collection.mutable
 import scala.collection.Factory
 import scala.collection.IterableOps.SizeCompareOps
@@ -150,16 +149,17 @@ final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends N
 
   // `Set#flatMap` takes a function to `IterableOnce`, so Scala converts an array or a string the function returns,
   // branch by branch. An overloaded method converts no function result, so these two take them as `Set#flatMap`'s
-  // conversion does: an array, alone or on some branches beside collections on others, and a string, at `Char` or a
-  // wider element type.
+  // conversion does, alone or on some branches beside collections on others. A string's elements are `Char`s, so the
+  // overload that takes one has `Char` as the element type's lower bound; the other has none, so an array of `Int`s
+  // stays a set of `Int`s: it is the more specific of the two, and is chosen when both apply.
 
   @targetName("flatMapArrayOrCollection")
   infix def flatMap[B](f: A => Array[? <: B] | IterableOnce[B]): Set[B] =
     set.flatMap[B](element => NonEmptyVec.collectionOf(f(element)))
 
-  @targetName("flatMapString")
-  infix def flatMap[B >: Char](f: A => String): Set[B] =
-    set.flatMap[B](element => new WrappedString(f(element)))
+  @targetName("flatMapStringOrCollection")
+  infix def flatMap[B >: Char](f: A => String | Array[? <: B] | IterableOnce[B]): Set[B] =
+    set.flatMap[B](element => NonEmptyVec.collectionOrString(f(element)))
 
   infix def collect[B](pf: PartialFunction[A, B]): Set[B] = set.collect(pf)
   infix def tapEach[U](f: A => U): NonEmptySet[A]         = new NonEmptySet(set.tapEach(f))
@@ -400,9 +400,9 @@ object NonEmptySet {
     infix def flatMap[B](f: A => Array[? <: B] | IterableOnce[B]): Set[B] =
       set.withFilter(predicate).flatMap[B](element => NonEmptyVec.collectionOf(f(element)))
 
-    @targetName("flatMapString")
-    infix def flatMap[B >: Char](f: A => String): Set[B] =
-      set.withFilter(predicate).flatMap[B](element => new WrappedString(f(element)))
+    @targetName("flatMapStringOrCollection")
+    infix def flatMap[B >: Char](f: A => String | Array[? <: B] | IterableOnce[B]): Set[B] =
+      set.withFilter(predicate).flatMap[B](element => NonEmptyVec.collectionOrString(f(element)))
 
     infix def foreach[U](f: A => U): Unit = set.withFilter(predicate).foreach(f)
 

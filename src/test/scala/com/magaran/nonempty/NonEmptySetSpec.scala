@@ -353,6 +353,22 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       inferredStringsTyped shouldBe Set('a', 'b', 'c')
     }
 
+    it("flat-maps to a string on some branches and a collection or an array on others, as Set does") {
+      val words                     = NonEmptySet("a", "")
+      val withList                  = words.flatMap(word => if (word.isEmpty) List('!') else word)
+      val withListTyped: Set[Char]  = withList
+      val withArray                 = words.flatMap(word => if (word.isEmpty) Array('!') else word)
+      val withArrayTyped: Set[Char] = withArray
+      val guarded                   = words.withFilter(_ => true).flatMap(word => if (word.isEmpty) List('!') else word)
+      val guardedTyped: Set[Char]   = guarded
+      withListTyped shouldBe Set("a", "").flatMap(word => if (word.isEmpty) List('!') else word)
+      withArrayTyped shouldBe Set('a', '!')
+      guardedTyped shouldBe Set('a', '!')
+      val arrays                = numbers.flatMap(number => Array(number))
+      val arraysTyped: Set[Int] = arrays
+      arraysTyped shouldBe set
+    }
+
     it("flat-maps to strings and arrays at a wider type, and to arrays on some branches, as Set does") {
       // Strict equality has no CanEqual for AnyVal: the results are compared here only.
       given CanEqual[AnyVal, AnyVal]       = CanEqual.derived

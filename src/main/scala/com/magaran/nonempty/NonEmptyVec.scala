@@ -141,16 +141,17 @@ final class NonEmptyVec[+A] private (private[nonempty] val vector: Vector[A]) ex
 
   // `Vector#flatMap` takes a function to `IterableOnce`, so Scala converts an array or a string the function returns,
   // branch by branch. An overloaded method converts no function result, so these two take them as `Vector#flatMap`'s
-  // conversion does: an array, alone or on some branches beside collections on others, and a string, at `Char` or a
-  // wider element type.
+  // conversion does, alone or on some branches beside collections on others. A string's elements are `Char`s, so the
+  // overload that takes one has `Char` as the element type's lower bound; the other has none, so an array of `Int`s
+  // stays a vector of `Int`s: it is the more specific of the two, and is chosen when both apply.
 
   @targetName("flatMapArrayOrCollection")
   infix def flatMap[B](f: A => Array[? <: B] | IterableOnce[B]): Vector[B] =
     vector.flatMap[B](element => NonEmptyVec.collectionOf(f(element)))
 
-  @targetName("flatMapString")
-  infix def flatMap[B >: Char](f: A => String): Vector[B] =
-    vector.flatMap[B](element => new WrappedString(f(element)))
+  @targetName("flatMapStringOrCollection")
+  infix def flatMap[B >: Char](f: A => String | Array[? <: B] | IterableOnce[B]): Vector[B] =
+    vector.flatMap[B](element => NonEmptyVec.collectionOrString(f(element)))
 
   infix def collect[B](pf: PartialFunction[A, B]): Vector[B] = vector.collect(pf)
 
@@ -381,6 +382,15 @@ object NonEmptyVec {
     case elements: IterableOnce[B] => elements
   }
 
+  /** As [[collectionOf]], for a function that may also return a string: its characters, wrapped without a copy. */
+  private[nonempty] def collectionOrString[B >: Char](
+    result: String | Array[? <: B] | IterableOnce[B]
+  ): IterableOnce[B] =
+    result match {
+      case text: String                                  => new WrappedString(text)
+      case collection: (Array[? <: B] | IterableOnce[B]) => collectionOf(collection)
+    }
+
   given nonEmptyVecCanEqual[A, B](using CanEqual[A, B]): CanEqual[NonEmptyVec[A], NonEmptyVec[B]] = CanEqual.derived
 
   // `flatten` and `transpose` depend on the element type, which a member cannot specialize on: overloads that differ
@@ -440,9 +450,9 @@ object NonEmptyVec {
     infix def flatMap[B](f: A => Array[? <: B] | IterableOnce[B]): Vector[B] =
       vector.withFilter(predicate).flatMap[B](element => collectionOf(f(element)))
 
-    @targetName("flatMapString")
-    infix def flatMap[B >: Char](f: A => String): Vector[B] =
-      vector.withFilter(predicate).flatMap[B](element => new WrappedString(f(element)))
+    @targetName("flatMapStringOrCollection")
+    infix def flatMap[B >: Char](f: A => String | Array[? <: B] | IterableOnce[B]): Vector[B] =
+      vector.withFilter(predicate).flatMap[B](element => NonEmptyVec.collectionOrString(f(element)))
 
     infix def foreach[U](f: A => U): Unit = vector.withFilter(predicate).foreach(f)
 

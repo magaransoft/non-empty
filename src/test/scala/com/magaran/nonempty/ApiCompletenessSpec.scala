@@ -45,8 +45,8 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
       "flat-mapping to non-empty collections gives a non-empty result",
     "flatMap[_](scala.Function1[_,scala.Array[_] | scala.collection.IterableOnce[_]])" ->
       "the standard flatMap converts an array result, on any branch, which an overloaded method cannot",
-    "flatMap[_](scala.Function1[_,java.lang.String])" ->
-      "the standard flatMap converts a string result, which an overloaded method cannot",
+    "flatMap[_](scala.Function1[_,java.lang.String | scala.Array[_] | scala.collection.IterableOnce[_]])" ->
+      "the standard flatMap converts a string result, on any branch, which an overloaded method cannot",
   )
 
   /** Members that refuse a call at compile time, on both types: the extension methods of the same names, which the

@@ -96,6 +96,9 @@ object Usage {
   def adultAges(users: NonEmptySet[User]): Set[Int] =
     users.flatMap(user => if (user.age >= 18) Array(user.age) else List.empty[Int])
 
+  def initialsOrMarker(users: NonEmptyVec[User]): Vector[Char] =
+    users.flatMap(user => if (user.name.isEmpty) List('?') else user.name.take(1))
+
   def adultNameLettersAsValues(users: NonEmptySet[User]): Set[AnyVal] =
     for {
       user   <- users if user.age >= 18
