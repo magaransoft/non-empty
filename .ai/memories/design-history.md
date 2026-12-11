@@ -60,12 +60,12 @@ within this design; reshape only on a register reopen fact.
     `toSet[B]`: selection on overloaded nullary result fails); `inline` `summonFrom` (needed only while sorted sets
     were kept; gone round 3); explicit `asInstanceOf` (std route vets it; one cast kept in lib, `setOf`).
 11. **`flatMap` overloads** → `IterableOnce` (std signature, JVM name, `WithFilter` override) + `NonEmptyIterableOnce`
-    + `Array[? <: B] | IterableOnce[B]` + `[B >: Char](String | Array[? <: B] | IterableOnce[B])`. Rejected:
-    `FlatMapResult` type class (opaque era; lost std forms); catch-all conversion instance (priority games, Scala 3
-    discourages); plain `Array[B]` overload (invariant, no mixed branches); `Char`-fixed string overload (no
-    `flatMap[Char]`, no widening); string-only overload (no string-or-list branches, round 4); string in the bound-free
-    union (no `Char` bound → `flatMap[Int](... else "x")` unsound); one union w/ `Char` bound for all (array of `Int`
-    would infer `AnyVal`).
+    + `Array[? <: B] | IArray[B] | IterableOnce[B]` + `[B >: Char](String | Array[? <: B] | IArray[B] |
+    IterableOnce[B])`. Rejected: `FlatMapResult` type class (opaque era; lost std forms); catch-all conversion
+    instance (priority games, Scala 3 discourages); plain `Array[B]` overload (invariant, no mixed branches);
+    `Char`-fixed string overload (no `flatMap[Char]`, no widening); string-only overload (no string-or-list branches,
+    round 4); string in the bound-free union (no `Char` bound → `flatMap[Int](... else "x")` unsound); one union w/
+    `Char` bound for all (array of `Int` would infer `AnyVal`).
 12. **Context params** → `using`. Rejected: `implicit` clauses mirroring std (`-source:future` rejects).
 13. **`Seq` / `Set` / `Iterable`-typed params** (`union`, `diff`, `subsetOf`, `endsWith`, `lazyZip`, ...) → still need
     `.toVector` / `.toSet`. Weighed round 3 before `IterableOnce`: ~40 `NonEmptyIterableOnce` overloads (API bloat,
@@ -315,3 +315,10 @@ Owner: auto mode w/ Jhin up to 10 re-reviews; stop on CLEAN, disagreement, or 10
   `Set#++` / `concat`, `Vector#corresponds` → parity there. Fix: `flatMap`'s two unions on `zip` + `patch`
   (`@targetName`, `patch` string union `[B >: A | Char]`); gate extras (`patch` ones Vec-only). Consumer check pins
   plain result for mixed args, non-empty for non-empty ones.
+
+## 2026-12-11 — PR #2 review, round 7 (Jhin, auto mode, re-review 2 of 10)
+
+- P2 (`IArray` operands): `NonEmptyVec(1).flatMap(_ => frozen)`, `patch` / `zip` w/ `if (flag) frozen else
+  List(2)`, guarded `IArray` generator → E134; std accepts (`IArray` opaque, own conversion). Fix: `IArray[B]` in every
+  union; helpers match as `Any` (type test on opaque `IArray` = unchecked warning, probed) → new documented cast.
+  Gate normalizer drops `<file>$package$.` (`scala.IArray`). Tests both types + consumer check.

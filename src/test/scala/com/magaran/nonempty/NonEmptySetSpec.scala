@@ -578,6 +578,20 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       removed shouldBe Set(3)
     }
 
+    it("takes an immutable array wherever it takes an array, alone or on some branches, as Set does") {
+      val frozen                       = IArray(7, 8)
+      val flag                         = numbers.contains(1)
+      val flatMapped                   = numbers.flatMap(_ => frozen)
+      val flatMappedTyped: Set[Int]    = flatMapped
+      val guarded                      = for { number <- numbers if number > 2; copy <- frozen } yield copy
+      val guardedTyped: Set[Int]       = guarded
+      val zipped                       = numbers.zip(if (flag) frozen else List(2))
+      val zippedTyped: Set[(Int, Int)] = zipped
+      flatMappedTyped shouldBe set.flatMap(_ => frozen)
+      guardedTyped shouldBe (for { number <- set if number > 2; copy <- frozen } yield copy)
+      zippedTyped shouldBe set.zip(if (flag) frozen else List(2))
+    }
+
     it("zips with an array or a string on some branches into a Set, as Set does") {
       val flag                               = numbers.contains(1)
       val withArray                          = numbers.zip(if (flag) Array(7) else List(8))

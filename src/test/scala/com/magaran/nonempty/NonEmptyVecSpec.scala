@@ -495,6 +495,23 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
       numbers.startsWith(NonEmptyVec(3, 1)) shouldBe true
     }
 
+    it("takes an immutable array wherever it takes an array, alone or on some branches, as Vector does") {
+      val frozen                          = IArray(7, 8)
+      val flag                            = numbers.head > 0
+      val flatMapped                      = numbers.flatMap(_ => frozen)
+      val flatMappedTyped: Vector[Int]    = flatMapped
+      val guarded                         = for { number <- numbers if number > 2; copy <- frozen } yield copy
+      val guardedTyped: Vector[Int]       = guarded
+      val zipped                          = numbers.zip(if (flag) frozen else List(2))
+      val zippedTyped: Vector[(Int, Int)] = zipped
+      val patched                         = numbers.patch(0, if (flag) frozen else List(2), 1)
+      val patchedTyped: Vector[Int]       = patched
+      flatMappedTyped shouldBe vector.flatMap(_ => frozen)
+      guardedTyped shouldBe (for { number <- vector if number > 2; copy <- frozen } yield copy)
+      zippedTyped shouldBe vector.zip(if (flag) frozen else List(2))
+      patchedTyped shouldBe vector.patch(0, if (flag) frozen else List(2), 1)
+    }
+
     it("zips with an array or a string on some branches into a Vector, as Vector does") {
       val flag                                  = numbers.head > 0
       val withArray                             = numbers.zip(if (flag) Array(7) else List(8))

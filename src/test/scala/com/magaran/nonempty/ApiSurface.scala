@@ -213,7 +213,8 @@ object ApiSurface {
       case _: ParamRef                           => "_"
       case other if other.typeSymbol.isTypeParam => "_"
       case other if other.typeSymbol == element  => "_"
-      case other                                 => other.typeSymbol.fullName
+      // A top-level definition, such as the opaque `IArray`, lives in its file's `$package` object: named as written.
+      case other => other.typeSymbol.fullName.replaceAll("""[^.]+\$package\$\.""", "")
     }
   }
 }

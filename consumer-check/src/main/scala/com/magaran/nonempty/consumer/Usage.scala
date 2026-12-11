@@ -193,4 +193,10 @@ object Usage {
 
   def maybeReplaced(users: NonEmptyVec[User], guests: Array[User], replace: Boolean): Vector[User] =
     users.patch(0, if (replace) guests else List.empty[User], 1)
+
+  /** An immutable array goes wherever an array does, alone or on one branch, with the plain result. */
+  def scoresFrom(users: NonEmptyVec[User], scores: IArray[Int]): Vector[Int] = users.flatMap(_ => scores)
+
+  def scoresIfRanked(users: NonEmptySet[User], scores: IArray[Int], ranked: Boolean): Set[(User, Int)] =
+    users.zip(if (ranked) scores else List.empty[Int])
 }

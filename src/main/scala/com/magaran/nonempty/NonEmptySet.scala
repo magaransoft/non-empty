@@ -157,11 +157,11 @@ final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends N
   // stays a set of `Int`s: it is the more specific of the two, and is chosen when both apply.
 
   @targetName("flatMapArrayOrCollection")
-  infix def flatMap[B](f: A => Array[? <: B] | IterableOnce[B]): Set[B] =
+  infix def flatMap[B](f: A => Array[? <: B] | IArray[B] | IterableOnce[B]): Set[B] =
     set.flatMap[B](element => NonEmptyVec.collectionOf(f(element)))
 
   @targetName("flatMapStringOrCollection")
-  infix def flatMap[B >: Char](f: A => String | Array[? <: B] | IterableOnce[B]): Set[B] =
+  infix def flatMap[B >: Char](f: A => String | Array[? <: B] | IArray[B] | IterableOnce[B]): Set[B] =
     set.flatMap[B](element => NonEmptyVec.collectionOrString(f(element)))
 
   infix def collect[B](pf: PartialFunction[A, B]): Set[B] = set.collect(pf)
@@ -179,10 +179,11 @@ final class NonEmptySet[A] private (private[nonempty] val set: Set[A]) extends N
   // `Array[Int] | List[Int]`: these two take such unions, a string's with `Char` as an element type's lower bound.
 
   @targetName("zipArrayOrCollection")
-  infix def zip[B](that: Array[? <: B] | IterableOnce[B]): Set[(A, B)] = set.zip(NonEmptyVec.collectionOf(that))
+  infix def zip[B](that: Array[? <: B] | IArray[B] | IterableOnce[B]): Set[(A, B)] =
+    set.zip(NonEmptyVec.collectionOf(that))
 
   @targetName("zipStringOrCollection")
-  infix def zip[B >: Char](that: String | Array[? <: B] | IterableOnce[B]): Set[(A, B)] =
+  infix def zip[B >: Char](that: String | Array[? <: B] | IArray[B] | IterableOnce[B]): Set[(A, B)] =
     set.zip(NonEmptyVec.collectionOrString(that))
 
   infix def zipAll[A1 >: A, B](that: Iterable[B], thisElem: A1, thatElem: B): NonEmptySet[(A1, B)] =
@@ -416,11 +417,11 @@ object NonEmptySet {
       set.withFilter(predicate).flatMap(element => f(element).elements)
 
     @targetName("flatMapArrayOrCollection")
-    infix def flatMap[B](f: A => Array[? <: B] | IterableOnce[B]): Set[B] =
+    infix def flatMap[B](f: A => Array[? <: B] | IArray[B] | IterableOnce[B]): Set[B] =
       set.withFilter(predicate).flatMap[B](element => NonEmptyVec.collectionOf(f(element)))
 
     @targetName("flatMapStringOrCollection")
-    infix def flatMap[B >: Char](f: A => String | Array[? <: B] | IterableOnce[B]): Set[B] =
+    infix def flatMap[B >: Char](f: A => String | Array[? <: B] | IArray[B] | IterableOnce[B]): Set[B] =
       set.withFilter(predicate).flatMap[B](element => NonEmptyVec.collectionOrString(f(element)))
 
     infix def foreach[U](f: A => U): Unit = set.withFilter(predicate).foreach(f)

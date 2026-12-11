@@ -142,9 +142,15 @@ BEFORE proposing a change here.
 - SAME RULE for plain ARGUMENTS (round 5): overloaded method → Scala types an arg like `if (c) Array(n) else
   List(m)` on its own (`Array[Int] | List[Int]`), no per-branch conversion; std method w/ single signature converts.
   Every method we overload whose std counterpart is NOT overloaded (`zip` both types, `NonEmptyVec#patch`) gets the
-  same two unions (`Array[? <: B] | IterableOnce[B]`, `[B >: Char](String | Array[? <: B] | IterableOnce[B])`,
-  `patch`: `[B >: A | Char]`). Std itself overloaded (`Set#++` / `concat`, `Vector#corresponds`) → std rejects too
-  → parity, no unions. New overload on such a method → add the unions.
+  same two unions (`Array[? <: B] | IArray[B] | IterableOnce[B]`, `[B >: Char](String | Array[? <: B] | IArray[B] |
+  IterableOnce[B])`, `patch`: `[B >: A | Char]`). Std itself overloaded (`Set#++` / `concat`, `Vector#corresponds`)
+  → std rejects too → parity, no unions. New overload on such a method → add the unions.
+- `IArray` in EVERY union (round 6): opaque (`IArray[+T] = Array[? <: T]`) → statically not an `Array`, std converts
+  it (`IArray.genericWrapArray`) → `flatMap(_ => frozen)` / mixed branch / guarded generator need it. Type test on
+  `IArray` or a union holding it = unchecked warning (err under `-Werror`; probed) → helpers `collectionOf` /
+  `collectionOrString` delegate to private `elementsOf(result: Any)`: match `IterableOnce[?]` / `String` /
+  `Array[?]` (IArray = array at runtime), casts restore `B` (signatures fixed it). Gate renders it `scala.IArray`
+  (`ApiSurface` drops `<file>$package$.` from top-level names).
 - `flatten` / `transpose` = ONLY extensions in lib, in companion: result depends on element type; member overloads
   differing only in a context param → "Ambiguous overload" (probed: `using` + `implicit` alike). Class declares NO
   member of either name (would hide them). Nested receiver = ONE block per outer:
@@ -161,8 +167,9 @@ BEFORE proposing a change here.
 - `zip(NonEmptyIterableOnce[B])`: either kind, covariance widens, as `flatMap`.
 - `lazyZip` → cast `LazyZip2[A, B, vector.type]` → `LazyZip2[A, B, Vector[A]]` (`Set[A]`): std `this.type` source =
   wrapped instance → `lazyZip(...).map` rebuilds as std collection. Vec: `Vector[A @uncheckedVariance]` (`LazyZip2`
-  invariant in source, `A` covariant; source only read + is a `Vector[A]` by Vector covariance). Only cast + only
-  `@uncheckedVariance` in lib; comment at site.
+  invariant in source, `A` covariant; source only read + is a `Vector[A]` by Vector covariance). Only
+  `@uncheckedVariance` in lib; comment at site. Casts in lib: this, `setOf` (kept std set widened), `elementsOf`
+  (element type restored after `Any` match). Nothing else casts.
 - `toList` (both types) = one iterator: `next()` + rest. Never `head` + `tail`: Set `tail` = new set via std factory →
   loses iteration order (PR #2 review).
 - `for ... yield` keeps non-empty type (members `map` / `flatMap`). Guard → `withFilter` → own

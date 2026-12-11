@@ -143,11 +143,15 @@ final class NonEmptyVec[+A] private (private[nonempty] val vector: Vector[A]) ex
   // `Array[Int] | List[Int]`: these two take such unions, a string's with `Char` as an element type's lower bound.
 
   @targetName("patchArrayOrCollection")
-  infix def patch[B >: A](from: Int, other: Array[? <: B] | IterableOnce[B], replaced: Int): Vector[B] =
+  infix def patch[B >: A](from: Int, other: Array[? <: B] | IArray[B] | IterableOnce[B], replaced: Int): Vector[B] =
     vector.patch(from, NonEmptyVec.collectionOf(other), replaced)
 
   @targetName("patchStringOrCollection")
-  infix def patch[B >: A | Char](from: Int, other: String | Array[? <: B] | IterableOnce[B], replaced: Int): Vector[B] =
+  infix def patch[B >: A | Char](
+    from: Int,
+    other: String | Array[? <: B] | IArray[B] | IterableOnce[B],
+    replaced: Int
+  ): Vector[B] =
     vector.patch(from, NonEmptyVec.collectionOrString(other), replaced)
 
   // Transforming: one result per element, or a reordering, keeps the vector non-empty
@@ -171,11 +175,11 @@ final class NonEmptyVec[+A] private (private[nonempty] val vector: Vector[A]) ex
   // stays a vector of `Int`s: it is the more specific of the two, and is chosen when both apply.
 
   @targetName("flatMapArrayOrCollection")
-  infix def flatMap[B](f: A => Array[? <: B] | IterableOnce[B]): Vector[B] =
+  infix def flatMap[B](f: A => Array[? <: B] | IArray[B] | IterableOnce[B]): Vector[B] =
     vector.flatMap[B](element => NonEmptyVec.collectionOf(f(element)))
 
   @targetName("flatMapStringOrCollection")
-  infix def flatMap[B >: Char](f: A => String | Array[? <: B] | IterableOnce[B]): Vector[B] =
+  infix def flatMap[B >: Char](f: A => String | Array[? <: B] | IArray[B] | IterableOnce[B]): Vector[B] =
     vector.flatMap[B](element => NonEmptyVec.collectionOrString(f(element)))
 
   infix def collect[B](pf: PartialFunction[A, B]): Vector[B] = vector.collect(pf)
@@ -201,10 +205,11 @@ final class NonEmptyVec[+A] private (private[nonempty] val vector: Vector[A]) ex
   // An argument such as `if (c) Array(n) else List(m)`, typed on its own since `zip` is overloaded, as `patch` takes.
 
   @targetName("zipArrayOrCollection")
-  infix def zip[B](that: Array[? <: B] | IterableOnce[B]): Vector[(A, B)] = vector.zip(NonEmptyVec.collectionOf(that))
+  infix def zip[B](that: Array[? <: B] | IArray[B] | IterableOnce[B]): Vector[(A, B)] =
+    vector.zip(NonEmptyVec.collectionOf(that))
 
   @targetName("zipStringOrCollection")
-  infix def zip[B >: Char](that: String | Array[? <: B] | IterableOnce[B]): Vector[(A, B)] =
+  infix def zip[B >: Char](that: String | Array[? <: B] | IArray[B] | IterableOnce[B]): Vector[(A, B)] =
     vector.zip(NonEmptyVec.collectionOrString(that))
 
   infix def zipAll[A1 >: A, B](that: Iterable[B], thisElem: A1, thatElem: B): NonEmptyVec[(A1, B)] =
@@ -409,22 +414,28 @@ object NonEmptyVec {
   /** `vector` as a non-empty vector, unchecked: for this library's own code, where non-emptiness is already proven. */
   private[nonempty] def assumeNonEmpty[A](vector: Vector[A]): NonEmptyVec[A] = new NonEmptyVec(vector)
 
-  /** A `flatMap` function's result as the collection the standard `flatMap` takes: an array wrapped without a copy, as
-    * the standard conversion wraps it, any other collection as it is. Shared by both types and their `WithFilter`s.
+  /** A `flatMap` function's result, or a `zip` or `patch` argument, as the collection the standard method takes: an
+    * array or immutable array wrapped without a copy, as the standard conversion wraps it, any other collection as it
+    * is. Shared by both types and their `WithFilter`s.
     */
-  private[nonempty] def collectionOf[B](result: Array[? <: B] | IterableOnce[B]): IterableOnce[B] = result match {
-    case array: Array[? <: B]      => ArraySeq.unsafeWrapArray(array)
-    case elements: IterableOnce[B] => unwrapped(elements)
-  }
+  private[nonempty] def collectionOf[B](result: Array[? <: B] | IArray[B] | IterableOnce[B]): IterableOnce[B] =
+    elementsOf(result)
 
-  /** As [[collectionOf]], for a function that may also return a string: its characters, wrapped without a copy. */
+  /** As [[collectionOf]], for a function or argument that may also be a string: its characters, wrapped without a
+    * copy.
+    */
   private[nonempty] def collectionOrString[B >: Char](
-    result: String | Array[? <: B] | IterableOnce[B]
-  ): IterableOnce[B] =
-    result match {
-      case text: String                                  => new WrappedString(text)
-      case collection: (Array[? <: B] | IterableOnce[B]) => collectionOf(collection)
-    }
+    result: String | Array[? <: B] | IArray[B] | IterableOnce[B]
+  ): IterableOnce[B] = elementsOf(result)
+
+  // Matched as `Any`, so the types above, not these patterns, say what may arrive. An `IArray` is an array at runtime,
+  // but behind an opaque type that no pattern can name: a type test on it, or on a union holding it, cannot be checked.
+  // The casts only restore the element type the signatures above already fixed.
+  private def elementsOf[B](result: Any): IterableOnce[B] = result match {
+    case elements: IterableOnce[?] => unwrapped(elements.asInstanceOf[IterableOnce[B]])
+    case text: String              => new WrappedString(text).asInstanceOf[IterableOnce[B]]
+    case array: Array[?]           => ArraySeq.unsafeWrapArray(array.asInstanceOf[Array[B]])
+  }
 
   given nonEmptyVecCanEqual[A, B](using CanEqual[A, B]): CanEqual[NonEmptyVec[A], NonEmptyVec[B]] = CanEqual.derived
 
@@ -486,11 +497,11 @@ object NonEmptyVec {
       vector.withFilter(predicate).flatMap(element => f(element).elements)
 
     @targetName("flatMapArrayOrCollection")
-    infix def flatMap[B](f: A => Array[? <: B] | IterableOnce[B]): Vector[B] =
+    infix def flatMap[B](f: A => Array[? <: B] | IArray[B] | IterableOnce[B]): Vector[B] =
       vector.withFilter(predicate).flatMap[B](element => collectionOf(f(element)))
 
     @targetName("flatMapStringOrCollection")
-    infix def flatMap[B >: Char](f: A => String | Array[? <: B] | IterableOnce[B]): Vector[B] =
+    infix def flatMap[B >: Char](f: A => String | Array[? <: B] | IArray[B] | IterableOnce[B]): Vector[B] =
       vector.withFilter(predicate).flatMap[B](element => NonEmptyVec.collectionOrString(f(element)))
 
     infix def foreach[U](f: A => U): Unit = vector.withFilter(predicate).foreach(f)

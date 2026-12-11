@@ -39,17 +39,18 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
     * or a string, which the standard `flatMap` takes through a conversion that no overloaded method applies.
     */
   private val extraOverloads: Map[String, String] = Map(
-    "zip[_](scala.Array[_] | scala.collection.IterableOnce[_])" ->
+    "zip[_](scala.Array[_] | scala.IArray[_] | scala.collection.IterableOnce[_])" ->
       "the standard zip converts an array argument, on any branch, which an overloaded method cannot",
-    "zip[_](java.lang.String | scala.Array[_] | scala.collection.IterableOnce[_])" ->
+    "zip[_](java.lang.String | scala.Array[_] | scala.IArray[_] | scala.collection.IterableOnce[_])" ->
       "the standard zip converts a string argument, on any branch, which an overloaded method cannot",
     "zip[_](com.magaran.nonempty.NonEmptyIterableOnce[_])" ->
       "zipping with a non-empty collection gives a non-empty result",
     "flatMap[_](scala.Function1[_,com.magaran.nonempty.NonEmptyIterableOnce[_]])" ->
       "flat-mapping to non-empty collections gives a non-empty result",
-    "flatMap[_](scala.Function1[_,scala.Array[_] | scala.collection.IterableOnce[_]])" ->
+    "flatMap[_](scala.Function1[_,scala.Array[_] | scala.IArray[_] | scala.collection.IterableOnce[_]])" ->
       "the standard flatMap converts an array result, on any branch, which an overloaded method cannot",
-    "flatMap[_](scala.Function1[_,java.lang.String | scala.Array[_] | scala.collection.IterableOnce[_]])" ->
+    ("flatMap[_](scala.Function1[_,java.lang.String | scala.Array[_] | scala.IArray[_] | " +
+      "scala.collection.IterableOnce[_]])") ->
       "the standard flatMap converts a string result, on any branch, which an overloaded method cannot",
   )
 
@@ -175,9 +176,10 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
     val extras = extraOverloads ++ Map(
       "patch[_](scala.Int,com.magaran.nonempty.NonEmptyIterableOnce[_],scala.Int)" ->
         "patching in a non-empty collection gives a non-empty result: its elements are all inserted",
-      "patch[_](scala.Int,scala.Array[_] | scala.collection.IterableOnce[_],scala.Int)" ->
+      "patch[_](scala.Int,scala.Array[_] | scala.IArray[_] | scala.collection.IterableOnce[_],scala.Int)" ->
         "the standard patch converts an array replacement, on any branch, which an overloaded method cannot",
-      "patch[_](scala.Int,java.lang.String | scala.Array[_] | scala.collection.IterableOnce[_],scala.Int)" ->
+      ("patch[_](scala.Int,java.lang.String | scala.Array[_] | scala.IArray[_] | " +
+        "scala.collection.IterableOnce[_],scala.Int)") ->
         "the standard patch converts a string replacement, on any branch, which an overloaded method cannot",
     )
 
