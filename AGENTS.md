@@ -9,8 +9,9 @@ folder grouping AI-arch utility libs, not repo).
 
 ## State
 
-0.1.0 in progress, #1: both types + specs done, unreleased. CI workflows not in repo yet (host push: agent token lacks
-`workflow` scope).
+0.1.0 in progress, #1: both types + specs done, unreleased. `.github/workflows/`: `ci.yml` (tests, PRs to `main`,
+skips drafts), `publish-snapshot.yml` / `publish-release.yml` (on merge, by tag; release also by dispatch). Pushing
+workflow files needs a token w/ workflow permission (Dev Sandbox app lacks it).
 
 Build + publish mirror SEA (`../../sea/`): sbt 2.0.8, Scala 3.9.0, `-release 21`, GitHub Packages, sbt-release, semver
 pre-1.0. Coordinates `com.magaran:non-empty_3`, pkg `com.magaran.nonempty`.
