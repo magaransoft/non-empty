@@ -3,9 +3,10 @@ package com.magaran.nonempty
 import org.scalatest.funspec.AnyFunSpec
 import org.scalatest.matchers.should.Matchers
 
-/** Every public, non-deprecated method of `Vector` / `Set` is offered as an extension method, or excluded here with
-  * its reason; and nothing else is offered, except the overloads listed here with theirs. A method or overload a new
-  * Scala version adds fails this spec until it is forwarded or excluded on purpose.
+/** Every public, non-deprecated method of `Vector` / `Set` is offered, as a member or, for `flatten` and `transpose`,
+  * as an extension method in the companion, or excluded here with its reason; and nothing else is offered, except the
+  * overloads listed here with theirs. A method or overload a new Scala version adds fails this spec until it is
+  * forwarded or excluded on purpose.
   *
   * Entries are a method's name and parameter types, as [[ApiSurface]] reads them.
   */
@@ -28,10 +29,7 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
 
   /** Members that are object or collection plumbing rather than operations on the elements. */
   private val plumbing: Map[String, String] = Map(
-    "equals(scala.Any)"   -> "a member of Any: present on every value already",
-    "hashCode()"          -> "a member of Any: present on every value already",
-    "toString()"          -> "a member of Any: present on every value already",
-    "canEqual(scala.Any)" -> "the Equals protocol behind equals, not an operation",
+    "canEqual(scala.Any)" -> "the Equals protocol behind a collection's equals, which compares across kinds",
     "iterableFactory"     -> "the factory that rebuilds a Vector / Set, not an operation",
     "empty"               -> "an empty collection of the same kind: the opposite of this type",
     "isTraversableAgain"  -> "always true for an immutable collection",
@@ -39,8 +37,8 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
 
   /** Overloads the standard collection lacks, offered because they give a more precise result type. */
   private val nonEmptyZips: Map[String, String] = Map(
-    "zip(NonEmptyVec)" -> "zipping with a non-empty collection gives a non-empty result",
-    "zip(NonEmptySet)" -> "zipping with a non-empty collection gives a non-empty result",
+    "zip(com.magaran.nonempty.NonEmptyVec)" -> "zipping with a non-empty collection gives a non-empty result",
+    "zip(com.magaran.nonempty.NonEmptySet)" -> "zipping with a non-empty collection gives a non-empty result",
   )
 
   describe("ApiSurface") {
@@ -59,8 +57,10 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
     }
 
     it("declares every alphanumeric method that takes a parameter infix, as the standard collections accept it") {
-      ApiSurface.notInfixExtensions[NonEmptyVec.Operations.type] shouldBe empty
-      ApiSurface.notInfixExtensions[NonEmptySet.Operations.type] shouldBe empty
+      ApiSurface.notInfixMembers[NonEmptyVec[Any]] shouldBe empty
+      ApiSurface.notInfixMembers[NonEmptySet[Any]] shouldBe empty
+      ApiSurface.notInfixExtensions[NonEmptyVec.type] shouldBe empty
+      ApiSurface.notInfixExtensions[NonEmptySet.type] shouldBe empty
       ApiSurface.notInfixMembers[NonEmptyVec.WithFilter[Any]] shouldBe empty
       ApiSurface.notInfixMembers[NonEmptySet.WithFilter[Any]] shouldBe empty
     }
@@ -68,12 +68,13 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
 
   describe("NonEmptyVec") {
     val vectorApi = ApiSurface.publicMethods[Vector[ApiSurface.Element]]
-    val offered   = ApiSurface.extensionMethods[NonEmptyVec.Operations.type]
-    val excluded  = meaningless ++ plumbing + ("className" -> "the name toString prints, not an operation")
-    val extras    = nonEmptyZips
+    val offered =
+      ApiSurface.publicMethods[NonEmptyVec[ApiSurface.Element]] ++ ApiSurface.extensionMethods[NonEmptyVec.type]
+    val excluded = meaningless ++ plumbing + ("className" -> "the name toString prints, not an operation")
+    val extras   = nonEmptyZips
 
-    it("declares no extension method in its companion, where one could overload the constructor apply") {
-      ApiSurface.extensionMethods[NonEmptyVec.type] shouldBe empty
+    it("declares only flatten and transpose as extension methods, in its companion") {
+      ApiSurface.extensionMethods[NonEmptyVec.type] shouldBe Set("flatten", "transpose")
     }
 
     it("reads both surfaces, one entry per overload") {
@@ -105,13 +106,14 @@ class ApiCompletenessSpec extends AnyFunSpec with Matchers {
   }
 
   describe("NonEmptySet") {
-    val setApi   = ApiSurface.publicMethods[Set[ApiSurface.Element]]
-    val offered  = ApiSurface.extensionMethods[NonEmptySet.Operations.type]
+    val setApi = ApiSurface.publicMethods[Set[ApiSurface.Element]]
+    val offered =
+      ApiSurface.publicMethods[NonEmptySet[ApiSurface.Element]] ++ ApiSurface.extensionMethods[NonEmptySet.type]
     val excluded = meaningless ++ plumbing
     val extras   = nonEmptyZips
 
-    it("declares no extension method in its companion, where one could overload the constructor apply") {
-      ApiSurface.extensionMethods[NonEmptySet.type] shouldBe empty
+    it("declares only flatten and transpose as extension methods, in its companion") {
+      ApiSurface.extensionMethods[NonEmptySet.type] shouldBe Set("flatten", "transpose")
     }
 
     it("reads both surfaces, one entry per overload") {

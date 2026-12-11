@@ -58,7 +58,7 @@ object Usage {
   def agesAsValues(users: NonEmptyVec[User]): Vector[AnyVal] = users.flatMap(user => List(user.age))
 
   def agesExplicitly(users: NonEmptyVec[User]): Vector[AnyVal] =
-    users.flatMap[List[Int], Vector[AnyVal]](user => List(user.age))
+    users.flatMap[AnyVal](user => List(user.age))
 
   def everyRoleOf(roleSets: NonEmptySet[NonEmptySet[String]]): NonEmptySet[Any] = roleSets.flatten
 

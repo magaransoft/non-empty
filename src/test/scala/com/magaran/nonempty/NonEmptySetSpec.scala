@@ -289,7 +289,7 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
         number <- numbers if number > 1
         word   <- words
       } yield word
-      val explicit: Set[AnyVal]              = numbers.flatMap[List[Int], Set[AnyVal]](number => List(number))
+      val explicit: Set[AnyVal]              = numbers.flatMap[AnyVal](number => List(number))
       val flattened: NonEmptySet[Any]        = NonEmptySet(words).flatten
       val flattenedVectors: NonEmptySet[Any] = NonEmptySet(letters).flatten
       val flattenedExplicitly                = NonEmptySet(words).flatten[Any]
@@ -502,6 +502,13 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       val seen = mutable.Set.empty[Int]
       for (number <- numbers if number < 3) seen += number
       seen.toSet shouldBe Set(1, 2)
+    }
+
+    it("is a standard WithFilter over Set, and serializes as the standard one does") {
+      val positives: scala.collection.WithFilter[Int, Set] = numbers.withFilter(_ > 1)
+      positives.map(identity) shouldBe Set(2, 3)
+      SerializationRoundTrip(numbers.withFilter(_ > 1).withFilter(_ < 3)).map(identity) shouldBe Set(2)
+      SerializationRoundTrip(set.withFilter(_ > 1)).map(identity) shouldBe Set(2, 3)
     }
 
     it("generates from arrays and strings after a guard, as Set does") {

@@ -100,3 +100,17 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   (invariant inner tied result elem; msg misleading "needs a collection"); only Set-in-Set (other 3 combos widen via
   covariance), + guarded Set-in-Set + nested Set `flatten`. Fix: `[B, C >: B]` instance / overload, `flatten[C >: B]`
   (Vec nested `flatten` too → explicit `flatten[B]` parity). Applied in auto mode (owner: "same DSL as std, best type").
+- Redesign (owner, mid round 2): opaque types + extensions → final wrapper classes + member overloads. Round-2
+  threads (explicit `flatMap[B]`, array / string callbacks, `WithFilter` type + serialization) all traced to
+  extensions vs members + no inheritance. Owner first asked: copy `Vector` / `HashSet` impls, extend std hierarchy.
+  Rejected copy: `Vector` sealed + `private[immutable]` ctor, `HashSet` final → copy still not a `Vector`, `.toVector`
+  = full copy; ~5,000 lines (Vector 2,581, HashSet 2,162, ChampCommon 253) to own + re-sync; Apache 2.0 headers +
+  NOTICE; non-emptiness = construction + result types, data structure unchanged. Owner chose wrapper over std
+  instance. Rejected full hierarchy (`Seq` / `Set` traits): `:+` / `+:` / `++` + Set `+` / `++` / `union` / `|`
+  FINAL → plain static types; specs pin them. Rejected `IterableOnce`-only (+ function traits): companion's
+  deprecated `IterableOnceExtensionMethods` re-expose `isEmpty` / `nonEmpty` / `reduce*Option` (owner: "not even as
+  deprecated"). Result: final class, `Serializable` only. Gone: `FlatMapResult` type class, `Operations` object +
+  given, `inline` `++` / `concat`, `[B, C >: B]` (→ `NonEmptySet[? <: B]` wildcard, legal on a class). Kept: `inline`
+  `toSet` (overloaded nullary method → selection on result doesn't resolve), extension `flatten` / `transpose`
+  (member overloads differing only in context param = ambiguous). Explicit `flatMap[B]` restored (thread 4a). Behavior
+  specs passed unchanged, except 2 lines flipped from the two-type-arg workaround.

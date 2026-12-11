@@ -1,7 +1,7 @@
 # non-empty — Project Agent Context
 
-Scala 3 lib: non-empty collections `NonEmptyVec[+A]` + `NonEmptySet[A]`, opaque over `Vector` / `Set`, full API as
-extensions w/ best result type. Zero deps beyond Scala std lib. Upper libs (Sky, SEA) integrate natively; JSON /
+Scala 3 lib: non-empty collections `NonEmptyVec[+A]` + `NonEmptySet[A]`, final classes wrapping `Vector` / `Set`, full
+API as members w/ best result type. Zero deps beyond Scala std lib. Upper libs (Sky, SEA) integrate natively; JSON /
 schema / DB givens live there, never here. MIT, open source later.
 
 Repo: github.com/magaransoft/non-empty. Lives at `architecturally-incredible/utils/non-empty/` (`utils/` = plain
@@ -17,13 +17,12 @@ pre-1.0. Coordinates `com.magaran:non-empty_3`, pkg `com.magaran.nonempty`.
 
 ## Map
 
-- `src/main/scala/com/magaran/nonempty/` — `NonEmptyVec.scala`, `NonEmptySet.scala`: opaque type + companion
-  (constructors, `CanEqual`, `WithFilter`, `FlatMapResult` type class, `given` → nested `Operations` object holding
-  every extension).
+- `src/main/scala/com/magaran/nonempty/` — `NonEmptyVec.scala`, `NonEmptySet.scala`: final class (every member,
+  `Serializable` only) + companion (constructors, `CanEqual`, `flatten` / `transpose` extensions, `WithFilter`).
 - `src/test/scala/com/magaran/nonempty/` — `NonEmptyVecSpec` / `NonEmptySetSpec` (behavior vs std, result types
-  ascribed, un-ascribed `val`s checked by assignment); `ApiCompletenessSpec` + `ApiSurface` macro (std API vs
-  extensions, exclusions w/ reasons); `TypeBoundariesSpec` (removed methods, no conversion, `flatMap` to non-collection:
-  message pins + controls).
+  ascribed, un-ascribed `val`s checked by assignment, serialization round trip); `ApiCompletenessSpec` + `ApiSurface`
+  macro (std API vs members + companion extensions, exclusions w/ reasons); `TypeBoundariesSpec` (removed methods, no
+  conversion, `flatMap` to non-collection: message pins + controls).
 - `consumer-check/` — unpublished sbt project: app-shaped usage, compiled as main under full app scalac set.
 
 ## Gate
@@ -36,7 +35,7 @@ pre-1.0. Coordinates `com.magaran:non-empty_3`, pkg `com.magaran.nonempty`.
 
 ## Conventions
 
-- Design rules — opaque w/o bound, extension API + result types, removed + excluded methods, `toX`, construction, no
+- Design rules — final wrapper class, member API + result types, removed + excluded methods, `toX`, construction, no
   `Conversion`, layout traps — [.ai/memories/design.md](.ai/memories/design.md)
 - App compiler options — `consumer-check/` + probes compile under full app scalac set — [.ai/memories/app-compiler-options.md](.ai/memories/app-compiler-options.md)
 - Toolchain traps — cold load, `build.sbt` project cycle hang, flake files tracked, fmt targets — [.ai/memories/toolchain.md](.ai/memories/toolchain.md)

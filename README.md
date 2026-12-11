@@ -54,9 +54,9 @@ precise result type the non-emptiness allows:
   collection gives its non-empty type where there is one: `NonEmptyVec#toSet` is a `NonEmptySet`,
   `NonEmptySet#toVector` a `NonEmptyVec`, and `toList` a `::`.
 
-`flatMap` takes its result type from the function's, through `NonEmptyVec.FlatMapResult` (`NonEmptySet.FlatMapResult`),
-so a `for` comprehension over non-empty generators of either kind stays non-empty, of the first generator's kind. A
-guard can drop every element, so it gives the plain collection:
+`flatMap` takes its result type from the function's: its overloads give the non-empty type for a function to a
+non-empty collection, of either kind, and the plain one otherwise. So a `for` comprehension over non-empty generators
+stays non-empty, of the first generator's kind. A guard can drop every element, so it gives the plain collection:
 
 ```scala
 val roles: NonEmptySet[String] = NonEmptySet("admin", "editor")
@@ -67,14 +67,12 @@ for (number <- numbers if number > 1; role <- roles) yield (number, role) // Vec
 numbers.flatMap(number => number + 1)                       // does not compile: Int is not a collection
 ```
 
-The result's element type widens when the expected type asks for it, as on the standard collections. `flatMap`'s two
-type parameters are the function's result type and its own, so an explicit call names both; the standard
-`flatMap[B]`, with the element type alone, does not compile:
+The result's element type widens as on the standard collections, through the expected type or an explicit type
+argument:
 
 ```scala
 val everything: NonEmptySet[Any] = numbers.toSet.flatMap(_ => roles) // NonEmptySet[Any]
-numbers.flatMap[List[Int], Vector[AnyVal]](number => List(number))   // Vector[AnyVal]
-numbers.flatMap[AnyVal](number => List(number))                      // does not compile: give both, or ascribe
+numbers.flatMap[AnyVal](number => List(number))                      // Vector[AnyVal]
 ```
 
 An explicit `Ordering`, `Numeric` or other context argument is passed with `using`, as Scala 3 expects for the
@@ -94,9 +92,11 @@ Methods whose answer is fixed on a non-empty collection are not offered, so call
 
 ### Not a Vector
 
-Both types are opaque types over `Vector` and `Set`, with no wrapper object around the collection. They are not
-subtypes of `Vector`, `Set`, `Seq` or `Iterable`, and there is no implicit conversion to them: pass `numbers.toVector`
-to a method that takes a `Vector`, which costs nothing.
+Both types are final classes around a `Vector` and a `Set`. They extend no collection trait, so they are not subtypes
+of `Vector`, `Set`, `Seq` or `Iterable`, and there is no implicit conversion to them: pass `numbers.toVector` to a
+method that takes a `Vector`, which hands over the wrapped vector itself, no copy. The standard collection traits
+would bring back the methods these types leave out, and their final operators, such as `:+` and `++`, would return
+the plain collection.
 
 ```scala
 def describe(values: Vector[Int]): String = values.mkString(", ")

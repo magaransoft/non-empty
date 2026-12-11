@@ -226,7 +226,7 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
         number <- numbers if number > 2
         word   <- words
       } yield word
-      val explicit: Vector[AnyVal]        = numbers.flatMap[List[Int], Vector[AnyVal]](number => List(number))
+      val explicit: Vector[AnyVal]        = numbers.flatMap[AnyVal](number => List(number))
       val flattened: NonEmptyVec[Any]     = NonEmptyVec(letters).flatten[Any]
       val flattenedSets: NonEmptyVec[Any] = NonEmptyVec(words).flatten[Any]
       fromSets.size shouldBe 8
@@ -427,6 +427,13 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
       val seen = mutable.ArrayBuffer.empty[Int]
       for (number <- numbers if number < 3) seen += number
       seen.toVector shouldBe Vector(1, 2)
+    }
+
+    it("is a standard WithFilter over Vector, and serializes as the standard one does") {
+      val positives: scala.collection.WithFilter[Int, Vector] = numbers.withFilter(_ > 1)
+      positives.map(identity) shouldBe Vector(3, 2, 3)
+      SerializationRoundTrip(numbers.withFilter(_ > 1).withFilter(_ < 3)).map(identity) shouldBe Vector(2)
+      SerializationRoundTrip(vector.withFilter(_ > 1)).map(identity) shouldBe Vector(3, 2, 3)
     }
 
     it("generates from arrays and strings after a guard, as Vector does") {

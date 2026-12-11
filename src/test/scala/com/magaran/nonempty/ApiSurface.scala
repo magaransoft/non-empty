@@ -8,7 +8,6 @@ import scala.quoted.*
   *   - only the type constructor counts, aliases resolved: `Iterable[?]` and `scala.collection.Iterable[B]` are both
   *     `scala.collection.Iterable`;
   *   - a type parameter, and the [[ApiSurface.Element]] marker a standard collection is read at, are `_`;
-  *   - an opaque type is its short name, as in `zip(NonEmptyVec)`;
   *   - `using` and `implicit` clauses are left out, and so is an extension method's receiver clause.
   *
   * `scan(_)(scala.Function2)` is `scan(initial)(operation)`; `head` takes no parameter clause; `subsets()` takes an
@@ -108,14 +107,13 @@ object ApiSurface {
     given CanEqual[Symbol, Symbol] = CanEqual.derived
     val element                    = TypeRepr.of[Element].typeSymbol
     parameterType.dealias match {
-      case AnnotatedType(underlying, _)                     => normalize(underlying)
-      case ByNameType(underlying)                           => "=> " + normalize(underlying)
-      case AppliedType(constructor, _)                      => normalize(constructor)
-      case _: ParamRef                                      => "_"
-      case other if other.typeSymbol.isTypeParam            => "_"
-      case other if other.typeSymbol == element             => "_"
-      case other if other.typeSymbol.flags.is(Flags.Opaque) => other.typeSymbol.name
-      case other                                            => other.typeSymbol.fullName
+      case AnnotatedType(underlying, _)          => normalize(underlying)
+      case ByNameType(underlying)                => "=> " + normalize(underlying)
+      case AppliedType(constructor, _)           => normalize(constructor)
+      case _: ParamRef                           => "_"
+      case other if other.typeSymbol.isTypeParam => "_"
+      case other if other.typeSymbol == element  => "_"
+      case other                                 => other.typeSymbol.fullName
     }
   }
 }
