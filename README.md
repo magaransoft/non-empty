@@ -67,6 +67,16 @@ for (number <- numbers if number > 1; role <- roles) yield (number, role) // Vec
 numbers.flatMap(number => number + 1)                       // does not compile: Int is not a collection
 ```
 
+The result's element type widens when the expected type asks for it, as on the standard collections. `flatMap`'s two
+type parameters are the function's result type and its own, so an explicit call names both; the standard
+`flatMap[B]`, with the element type alone, does not compile:
+
+```scala
+val everything: NonEmptySet[Any] = numbers.toSet.flatMap(_ => roles) // NonEmptySet[Any]
+numbers.flatMap[List[Int], Vector[AnyVal]](number => List(number))   // Vector[AnyVal]
+numbers.flatMap[AnyVal](number => List(number))                      // does not compile: give both, or ascribe
+```
+
 An explicit `Ordering`, `Numeric` or other context argument is passed with `using`, as Scala 3 expects for the
 standard collections too:
 

@@ -52,6 +52,22 @@ object Usage {
 
   def rolesWidened(roles: NonEmptySet[String]): Set[Any] = roles.toSet[Any]
 
+  def everyRoleWidened(users: NonEmptyVec[User], rolesOf: User => NonEmptySet[String]): NonEmptySet[Any] =
+    users.toSet.flatMap(rolesOf)
+
+  def agesAsValues(users: NonEmptyVec[User]): Vector[AnyVal] = users.flatMap(user => List(user.age))
+
+  def agesExplicitly(users: NonEmptyVec[User]): Vector[AnyVal] =
+    users.flatMap[List[Int], Vector[AnyVal]](user => List(user.age))
+
+  def everyRoleOf(roleSets: NonEmptySet[NonEmptySet[String]]): NonEmptySet[Any] = roleSets.flatten
+
+  def adultRolesWidened(users: NonEmptyVec[User], rolesOf: User => NonEmptySet[String]): Set[Any] =
+    for {
+      user <- users.toSet if user.age >= 18
+      role <- rolesOf(user)
+    } yield role
+
   def agesTwice(users: NonEmptyVec[User]): Vector[Int] = users.flatMap(user => Array(user.age, user.age))
 
   def nameLetters(users: NonEmptyVec[User]): Set[Char] = users.toSet.flatMap(_.name)

@@ -92,11 +92,14 @@ object NonEmptyVec {
 
   /** What `NonEmptyVec#flatMap` gives for a function returning `Inner`. A function to a non-empty vector or a non-empty
     * set gives a non-empty vector; one to any other collection, which may be empty, gives a plain `Vector`, and so does
-    * one to an array or a string, which `Vector#flatMap` takes as collections too.
+    * one to an array or a string, which `Vector#flatMap` takes as collections too. The result's element type may be
+    * wider than the function's, as with `Vector#flatMap`, when the call's expected type asks for it.
     *
     * A type class rather than three `flatMap` overloads: Scala chooses among overloaded extension methods by a lambda's
     * result type only when the call has an expected type, so `val pairs = for (a <- as; b <- bs) yield (a, b)` would
-    * not compile.
+    * not compile. The price: `flatMap` takes two type arguments, the function's result type and its own, where
+    * `Vector#flatMap` takes the element type alone. A one-argument overload beside it would be chosen for every call
+    * without type arguments, and fail on a function to a non-empty collection.
     */
   @implicitNotFound("NonEmptyVec#flatMap needs a function returning a collection, but this one returns ${Inner}")
   sealed trait FlatMapResult[-Inner, Result] {
@@ -172,8 +175,10 @@ object NonEmptyVec {
     // A vector of non-empty vectors keeps both levels non-empty.
     extension [B](nested: NonEmptyVec[NonEmptyVec[B]]) {
 
-      /** Every inner vector's elements, in order: never empty, since each inner vector has one. */
-      def flatten: NonEmptyVec[B] = nested.flatten
+      /** Every inner vector's elements, in order: never empty, since each inner vector has one. Takes the element type,
+        * as `Vector#flatten` does.
+        */
+      def flatten[C >: B]: NonEmptyVec[C] = nested.flatten
 
       /** Rows to columns. Every row must have the same length, as `Vector#transpose` requires. */
       def transpose: NonEmptyVec[NonEmptyVec[B]] = nested.transpose
@@ -184,7 +189,7 @@ object NonEmptyVec {
 
       /** Every inner set's elements, set by set, in order: never empty, since each inner set has one. */
       @targetName("flattenNonEmptySets")
-      def flatten: NonEmptyVec[B] = nested.flatMap(_.toSet)
+      def flatten[C >: B]: NonEmptyVec[C] = nested.flatMap(inner => inner.toSet[B])
     }
 
     extension [A](vector: NonEmptyVec[A]) {

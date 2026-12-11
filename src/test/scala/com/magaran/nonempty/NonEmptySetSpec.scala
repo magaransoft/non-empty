@@ -279,6 +279,39 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       evens shouldBe Set(2)
     }
 
+    it("flat-maps and flattens to a wider element type when asked for one, as Set does") {
+      val words: NonEmptySet[String]    = NonEmptySet("a", "b")
+      val letters: NonEmptyVec[String]  = NonEmptyVec("a", "b")
+      val fromSets: NonEmptySet[Any]    = numbers.flatMap(_ => words)
+      val fromVectors: NonEmptySet[Any] = numbers.flatMap(_ => letters)
+      val fromLists: Set[Any]           = numbers.flatMap(number => List(number))
+      val guarded: Set[Any] = for {
+        number <- numbers if number > 1
+        word   <- words
+      } yield word
+      val explicit: Set[AnyVal]              = numbers.flatMap[List[Int], Set[AnyVal]](number => List(number))
+      val flattened: NonEmptySet[Any]        = NonEmptySet(words).flatten
+      val flattenedVectors: NonEmptySet[Any] = NonEmptySet(letters).flatten
+      val flattenedExplicitly                = NonEmptySet(words).flatten[Any]
+      val explicitlyTyped: NonEmptySet[Any]  = flattenedExplicitly
+      // Strict equality has no CanEqual for Any, so compare size and membership.
+      fromSets.size shouldBe 2
+      fromSets.contains("a") shouldBe true
+      fromVectors.size shouldBe 2
+      fromLists.size shouldBe 3
+      guarded.size shouldBe 2
+      explicit.size shouldBe 3
+      flattened.contains("b") shouldBe true
+      flattenedVectors.contains("b") shouldBe true
+      explicitlyTyped.contains("b") shouldBe true
+      val narrow                              = numbers.flatMap(_ => words)
+      val narrowFlattened                     = NonEmptySet(words).flatten
+      val narrowTyped: NonEmptySet[String]    = narrow
+      val flattenedTyped: NonEmptySet[String] = narrowFlattened
+      narrowTyped.toSet shouldBe Set("a", "b")
+      flattenedTyped.toSet shouldBe Set("a", "b")
+    }
+
     it("flat-maps to arrays and strings into a Set, as Set does") {
       val fromArrays: Set[Int] = numbers.flatMap(number => Array(number, -number))
       fromArrays shouldBe set.flatMap(number => Array(number, -number))

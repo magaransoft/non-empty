@@ -216,6 +216,34 @@ class NonEmptyVecSpec extends AnyFunSpec with Matchers {
       evens shouldBe Vector(2)
     }
 
+    it("flat-maps and flattens to a wider element type when asked for one, as Vector does") {
+      val words: NonEmptySet[String]    = NonEmptySet("a", "b")
+      val letters: NonEmptyVec[String]  = NonEmptyVec("a", "b")
+      val fromSets: NonEmptyVec[Any]    = numbers.flatMap(_ => words)
+      val fromVectors: NonEmptyVec[Any] = numbers.flatMap(_ => letters)
+      val fromLists: Vector[Any]        = numbers.flatMap(number => List(number))
+      val guarded: Vector[Any] = for {
+        number <- numbers if number > 2
+        word   <- words
+      } yield word
+      val explicit: Vector[AnyVal]        = numbers.flatMap[List[Int], Vector[AnyVal]](number => List(number))
+      val flattened: NonEmptyVec[Any]     = NonEmptyVec(letters).flatten[Any]
+      val flattenedSets: NonEmptyVec[Any] = NonEmptyVec(words).flatten[Any]
+      fromSets.size shouldBe 8
+      fromVectors.size shouldBe 8
+      fromLists.size shouldBe 4
+      guarded.size shouldBe 4
+      explicit.size shouldBe 4
+      flattened.contains("b") shouldBe true
+      flattenedSets.contains("b") shouldBe true
+      val narrow                              = numbers.flatMap(_ => words)
+      val narrowFlattened                     = NonEmptyVec(words).flatten
+      val narrowTyped: NonEmptyVec[String]    = narrow
+      val flattenedTyped: NonEmptyVec[String] = narrowFlattened
+      narrowTyped.size shouldBe 8
+      flattenedTyped.size shouldBe 2
+    }
+
     it("flat-maps to arrays and strings into a Vector, as Vector does") {
       val fromArrays: Vector[Int] = numbers.flatMap(number => Array(number, number))
       fromArrays shouldBe vector.flatMap(number => Array(number, number))

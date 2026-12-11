@@ -7,8 +7,8 @@ import org.scalatest.funspec.AnyFunSpec
 import org.scalatest.matchers.should.Matchers
 
 /** What must not compile: the methods removed because their answer is fixed on a non-empty collection, `flatMap` to
-  * something other than a collection, and using a non-empty type where its plain collection is expected, since there is
-  * no implicit conversion.
+  * something other than a collection or with the element type as its only type argument, and using a non-empty type
+  * where its plain collection is expected, since there is no implicit conversion.
   *
   * Each check pins the message it expects, and a control beside it compiles, so a failure means the boundary moved, not
   * that the snippet broke.
@@ -65,6 +65,17 @@ class TypeBoundariesSpec extends AnyFunSpec with Matchers {
       typeCheckErrors("NonEmptyVec(1).flatMap(number => List(number))") shouldBe empty
       typeCheckErrors("NonEmptyVec(1).flatMap(number => NonEmptySet(number))") shouldBe empty
     }
+
+    it("takes flatMap's two type arguments, not the element type alone") {
+      messages(typeCheckErrors("NonEmptyVec(1).flatMap[AnyVal](number => List(number))")) should include(
+        "Not enough type arguments"
+      )
+    }
+
+    it("takes them both, or widens through the expected type (control)") {
+      typeCheckErrors("NonEmptyVec(1).flatMap[List[Int], Vector[AnyVal]](number => List(number))") shouldBe empty
+      typeCheckErrors("val all: Vector[AnyVal] = NonEmptyVec(1).flatMap(number => List(number))") shouldBe empty
+    }
   }
 
   describe("NonEmptySet") {
@@ -112,6 +123,17 @@ class TypeBoundariesSpec extends AnyFunSpec with Matchers {
     it("flat-maps to any collection (control)") {
       typeCheckErrors("NonEmptySet(1).flatMap(number => List(number))") shouldBe empty
       typeCheckErrors("NonEmptySet(1).flatMap(number => NonEmptyVec(number))") shouldBe empty
+    }
+
+    it("takes flatMap's two type arguments, not the element type alone") {
+      messages(typeCheckErrors("NonEmptySet(1).flatMap[AnyVal](number => List(number))")) should include(
+        "Not enough type arguments"
+      )
+    }
+
+    it("takes them both, or widens through the expected type (control)") {
+      typeCheckErrors("NonEmptySet(1).flatMap[List[Int], Set[AnyVal]](number => List(number))") shouldBe empty
+      typeCheckErrors("val all: Set[AnyVal] = NonEmptySet(1).flatMap(number => List(number))") shouldBe empty
     }
   }
 }

@@ -93,3 +93,10 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   `Array` + `String` instances per type class, `Array` + `String` overloads per `WithFilter`. Rejected: catch-all
   instance summoning any conversion to `IterableOnce` (priority layering vs `<:<`, Scala 3 discourages user
   conversions; `Array` + `String` = all std converts). `flatten` already fine (implicit `A => IterableOnce[B]` param).
+- P2 (`flatMap` element type): (a) `flatMap[AnyVal](n => List(n))` compiled on 1-type-param overloads, not on
+  `flatMap[Inner, Result]` ("Not enough type arguments"). Probed 1-arg overload beside type class → wins every call
+  w/o type args → breaks non-empty inference. Kept as documented difference (README, `TypeBoundariesSpec` pin):
+  give both type args or ascribe. (b) Pre-existing: `val all: NonEmptySet[Animal] = nes.flatMap(_ => dogs)` failed
+  (invariant inner tied result elem; msg misleading "needs a collection"); only Set-in-Set (other 3 combos widen via
+  covariance), + guarded Set-in-Set + nested Set `flatten`. Fix: `[B, C >: B]` instance / overload, `flatten[C >: B]`
+  (Vec nested `flatten` too → explicit `flatten[B]` parity). Applied in auto mode (owner: "same DSL as std, best type").

@@ -95,7 +95,8 @@ object NonEmptySet {
 
     infix def map[B](function: A => B): Set[B] = set.withFilter(predicate).map(function)
 
-    infix def flatMap[B](function: A => NonEmptySet[B]): Set[B] = set.withFilter(predicate).flatMap(function)
+    // A non-empty set's element type is invariant: `C` lets the result take a wider one, as `Set#flatMap`'s can.
+    infix def flatMap[B, C >: B](function: A => NonEmptySet[B]): Set[C] = set.withFilter(predicate).flatMap(function)
 
     @targetName("flatMapNonEmptyVec")
     infix def flatMap[B](function: A => NonEmptyVec[B]): Set[B] =
@@ -120,11 +121,14 @@ object NonEmptySet {
 
   /** What `NonEmptySet#flatMap` gives for a function returning `Inner`. A function to a non-empty set or a non-empty
     * vector gives a non-empty set; one to any other collection, which may be empty, gives a plain `Set`, and so does one
-    * to an array or a string, which `Set#flatMap` takes as collections too.
+    * to an array or a string, which `Set#flatMap` takes as collections too. The result's element type may be wider than
+    * the function's, as with `Set#flatMap`, when the call's expected type asks for it.
     *
     * A type class rather than three `flatMap` overloads: Scala chooses among overloaded extension methods by a lambda's
     * result type only when the call has an expected type, so `val pairs = for (a <- as; b <- bs) yield (a, b)` would
-    * not compile.
+    * not compile. The price: `flatMap` takes two type arguments, the function's result type and its own, where
+    * `Set#flatMap` takes the element type alone. A one-argument overload beside it would be chosen for every call
+    * without type arguments, and fail on a function to a non-empty collection.
     */
   @implicitNotFound("NonEmptySet#flatMap needs a function returning a collection, but this one returns ${Inner}")
   sealed trait FlatMapResult[-Inner, Result] {
@@ -133,8 +137,10 @@ object NonEmptySet {
 
   object FlatMapResult {
 
-    given nonEmptySet[B]: FlatMapResult[NonEmptySet[B], NonEmptySet[B]] =
-      FromNonEmptySet.asInstanceOf[FlatMapResult[NonEmptySet[B], NonEmptySet[B]]]
+    // The inner set's element type is invariant, so `C` is what lets the result take a wider one. The other instances'
+    // inner types are covariant, which lets their `B` widen.
+    given nonEmptySet[B, C >: B]: FlatMapResult[NonEmptySet[B], NonEmptySet[C]] =
+      FromNonEmptySet.asInstanceOf[FlatMapResult[NonEmptySet[B], NonEmptySet[C]]]
 
     given nonEmptyVec[B]: FlatMapResult[NonEmptyVec[B], NonEmptySet[B]] =
       FromNonEmptyVec.asInstanceOf[FlatMapResult[NonEmptyVec[B], NonEmptySet[B]]]
@@ -187,8 +193,10 @@ object NonEmptySet {
     // A set of non-empty sets keeps both levels non-empty.
     extension [B](nested: NonEmptySet[NonEmptySet[B]]) {
 
-      /** Every inner set's elements: never empty, since each inner set has one. */
-      def flatten: NonEmptySet[B] = nested.flatten
+      /** Every inner set's elements: never empty, since each inner set has one. Takes the element type, as
+        * `Set#flatten` does, which the invariant inner sets would not otherwise let widen.
+        */
+      def flatten[C >: B]: NonEmptySet[C] = nested.flatten
 
       /** Rows to columns, in iteration order. Every inner set must have the same size, as `Set#transpose` requires. */
       def transpose: NonEmptySet[NonEmptySet[B]] = nested.transpose
@@ -197,9 +205,11 @@ object NonEmptySet {
     // A set of non-empty vectors flattens to a non-empty set too.
     extension [B](nested: NonEmptySet[NonEmptyVec[B]]) {
 
-      /** Every inner vector's elements, united: never empty, since each inner vector has one. */
+      /** Every inner vector's elements, united: never empty, since each inner vector has one. Takes the element type,
+        * as `Set#flatten` does.
+        */
       @targetName("flattenNonEmptyVecs")
-      def flatten: NonEmptySet[B] = nested.flatMap(_.toVector)
+      def flatten[C >: B]: NonEmptySet[C] = nested.flatMap(_.toVector)
     }
 
     extension [A](set: NonEmptySet[A]) {

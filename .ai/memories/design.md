@@ -80,8 +80,18 @@ Current rules, `NonEmptyVec` / `NonEmptySet`. Owner + Emil, 2026-12-10. Story + 
   `flatMap(A => IterableOnce[B])` converts lambda result, type class sees it raw (PR #2 review). Wrap w/o copy
   (`ArraySeq.unsafeWrapArray`, `new WrappedString`), never rely on implicit conversion. Instances = private stateless
   objects, `asInstanceOf` per element type (as std `<:<.refl`) → no alloc per call (`Array[Any]` erases to `Object` →
-  shared array instance takes `int[]`). Rejected: implicit value class holding overloads (`-source:future` rejects), match type result (illegal
-  pattern inside companion; outside, opaque never provably disjoint → only first case reduces).
+  shared array instance takes `int[]`). Rejected: implicit value class holding overloads (`-source:future` rejects),
+  match type result (illegal pattern inside companion; outside, opaque never provably disjoint → only first case
+  reduces).
+  - Widening by expected type (`val all: NonEmptySet[Any] = nes.flatMap(_ => words)`) = std parity. Covariant inners
+    (`NonEmptyVec`, `IterableOnce`) widen via `-Inner`; invariant `NonEmptySet` inner → Set's `nonEmptySet` instance =
+    `[B, C >: B]` (result elem `C`). Same `[B, C >: B]` on `NonEmptySet.WithFilter`'s set overload; nested `flatten`
+    (all 4) = `flatten[C >: B]` (also restores std's explicit `flatten[B]`). Wildcard `NonEmptySet[? <: B]` impossible
+    inside companion (opaque = type lambda → "unreducible application ... to wildcard arguments").
+  - Explicit type args: std `flatMap[B]` (elem only) does NOT compile → give both (`flatMap[List[Int], Set[AnyVal]]`)
+    or ascribe. Pinned in `TypeBoundariesSpec`. 1-arg overload `flatMap[B](A => IterableOnce[B])` beside type class
+    probed → chosen for EVERY call w/o type args (more specific) → `nes.flatMap(n => NonEmptySet(n))` + 2-generator
+    `for` fail. NEVER add it.
 - `lazyZip` → `asInstanceOf` widening `LazyZip2[A, B, this.type]` → `LazyZip2[A, B, Vector[A]]` (`Set[A]`): singleton
   source type = NonEmptyX, no `BuildFrom` → `lazyZip(...).map` wouldn't compile. Only cast in lib; comment at site.
 - `NonEmptySet#++` / `concat` = ONE `inline` method, `summonFrom { case (Set[A] =:= Set[B]) => set's own concat; case _ =>
