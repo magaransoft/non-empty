@@ -420,6 +420,18 @@ class NonEmptySetSpec extends AnyFunSpec with Matchers {
       zeroWidth shouldBe empty
     }
 
+    it("transposes rows given in a set with its own ordering as Set(...) does, where equal rows are one row") {
+      val first  = NonEmptySet.unsafeFrom(ListSet(1, 2))
+      val second = NonEmptySet.unsafeFrom(ListSet(2, 1))
+      val byHead = TreeSet(first, second)(using Ordering.by[NonEmptySet[Int], Int](_.head))
+      byHead.size shouldBe 2
+      val rows = NonEmptySet.unsafeFrom(byHead)
+      rows.size shouldBe 1
+      rows.transpose.map(_.toSet).toSet shouldBe Set(Set(1, 2), Set(2, 1)).transpose
+      val wide = NonEmptySet(NonEmptySet(1, 2), NonEmptySet(3, 4))
+      wide.transpose.map(_.toSet).toSet shouldBe Set(Set(1, 2), Set(3, 4)).transpose
+    }
+
     it("zips with a non-empty collection into a non-empty set, with others into a Set") {
       val withSet: NonEmptySet[(Int, String)] = NonEmptySet(1).zip(NonEmptySet("a"))
       withSet.toSet shouldBe Set((1, "a"))

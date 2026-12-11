@@ -132,3 +132,7 @@ Also weighed: 0.1 scope — `NonEmptyMap`, `NonEmptyString` deferred until neede
   `val x: Option[NonEmptySet[Any]] = parse(intKeys)` now compiles); `toSet` = plain `set.toSet[B]` (inline
   `summonFrom` + `@publicInBinary` gone). Rejected: hash by size (all same-size sets collide), compare by element `==`
   while keeping sorted instance (wrappers unequal where wrapped sets equal).
+- P2 (nested `transpose` merged rows): `ListSet(1, 2)` + `ListSet(2, 1)` rows in `TreeSet` ordered by `head` → 2 rows;
+  `nested.set.map(_.set)` merged them → columns `{1}`, `{2}`; Jhin expected `{1, 2}`. Moot after `Set(...)` fix:
+  outer rebuilt → equal rows = 1 row → `{1}`, `{2}` = `Set(Set(1, 2), Set(2, 1)).transpose`. Owner: pin scenario vs
+  `Set(...)` + Jhin's `transpose[B](using _.set)` (same result, no intermediate set of sets hashing every row).

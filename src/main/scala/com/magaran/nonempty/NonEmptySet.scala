@@ -351,9 +351,11 @@ object NonEmptySet {
       */
     def flatten[C >: B]: NonEmptySet[C] = new NonEmptySet(nested.set.flatMap[C](_.set))
 
-    /** Rows to columns, in iteration order. Every inner set must have the same size, as `Set#transpose` requires. */
+    /** Rows to columns, in iteration order. Every inner set must have the same size, as `Set#transpose` requires. Reads
+      * each row's set in place, with no intermediate set of sets to hash.
+      */
     def transpose: NonEmptySet[NonEmptySet[B]] =
-      new NonEmptySet(nested.set.map(_.set).transpose.map(new NonEmptySet(_)))
+      new NonEmptySet(nested.set.transpose[B](using _.set).map(new NonEmptySet(_)))
   }
 
   // A set of non-empty vectors flattens to a non-empty set too.
