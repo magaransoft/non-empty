@@ -21,7 +21,8 @@ JDK 21 or later, no dependencies beyond the Scala standard library.
   result type non-emptiness allows: an operation that keeps an element keeps the non-empty type (`map`, `sorted`,
   `distinct`, the groups of `groupBy`), one that may remove every element gives the plain collection (`filter`,
   `tail`, `drop`). `head`, `max` and `reduce` need no `Option`. `flatten` and `transpose` are extension methods in the
-  companions; `empty` and the collection plumbing (`iterableFactory`, `canEqual`, `isTraversableAgain`) are left out.
+  companions; `empty` and the collection plumbing (`iterableFactory`, `canEqual`, `isTraversableAgain`, and
+  `className` on a `NonEmptyVec`) are left out.
 - **Construction**: `apply(element, elements*)`, `parse` (an `Option`, `None` for an empty input) and `unsafeFrom`
   (throws `IllegalArgumentException` for an empty input). A `NonEmptySet` behaves as a set built by `Set(...)`,
   whatever it was parsed from.
@@ -36,8 +37,8 @@ JDK 21 or later, no dependencies beyond the Scala standard library.
 - **Compile-time refusals**: the methods whose answer is fixed on a non-empty collection (`isEmpty`, `nonEmpty`,
   `headOption`, `maxOption`, `reduceOption` and the rest) are not offered, and the standard library's deprecated
   `IterableOnce` extensions report what to use instead.
-- Under `-language:strictEquality`, two `NonEmptyVec`s, or two `NonEmptySet`s, compare when their element types do
-  (a `CanEqual` for the elements, such as a case class that derives it); both types are serializable.
+- Under `-language:strictEquality`, two `NonEmptyVec`s, or two `NonEmptySet`s, compare when their element types do:
+  a `CanEqual` for the element type must be available. Both types are serializable.
 
 [Unreleased]: https://github.com/magaransoft/non-empty/compare/v0.1.0..HEAD
 [0.1.0]: https://github.com/magaransoft/non-empty/tree/v0.1.0

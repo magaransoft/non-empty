@@ -164,6 +164,13 @@ class TypeBoundariesSpec extends AnyFunSpec with Matchers {
       (NonEmptyVec(EquatableItem(1)) == NonEmptyVec(EquatableItem(1))) shouldBe true
       (NonEmptyVec(EquatableItem(1)) == NonEmptyVec(EquatableItem(2))) shouldBe false
     }
+
+    it("compares two values when a CanEqual for the element type is given rather than derived (control)") {
+      given CanEqual[Item, Item] = CanEqual.derived
+      typeCheckErrors("NonEmptyVec(Item(1)) == NonEmptyVec(Item(1))") shouldBe empty
+      (NonEmptyVec(Item(1)) == NonEmptyVec(Item(1))) shouldBe true
+      (NonEmptyVec(Item(1)) == NonEmptyVec(Item(2))) shouldBe false
+    }
   }
 
   describe("NonEmptySet") {
@@ -269,10 +276,19 @@ class TypeBoundariesSpec extends AnyFunSpec with Matchers {
       (NonEmptySet(EquatableItem(1)) == NonEmptySet(EquatableItem(1))) shouldBe true
       (NonEmptySet(EquatableItem(1)) == NonEmptySet(EquatableItem(2))) shouldBe false
     }
+
+    it("compares two values when a CanEqual for the element type is given rather than derived (control)") {
+      given CanEqual[Item, Item] = CanEqual.derived
+      typeCheckErrors("NonEmptySet(Item(1)) == NonEmptySet(Item(1))") shouldBe empty
+      (NonEmptySet(Item(1)) == NonEmptySet(Item(1))) shouldBe true
+      (NonEmptySet(Item(1)) == NonEmptySet(Item(2))) shouldBe false
+    }
   }
 }
 
-/** An element type with no `CanEqual`: under strict equality, neither it nor a collection of it can be compared. */
+/** An element type with no `CanEqual` of its own: under strict equality, a collection of it compares only where one is
+  * given.
+  */
 final case class Item(value: Int)
 
 /** The same element type deriving `CanEqual`, which makes collections of it comparable. */

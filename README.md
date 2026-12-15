@@ -101,8 +101,8 @@ Methods whose answer is fixed on a non-empty collection are not offered, so call
 `isEmpty`, `nonEmpty`, `headOption`, `lastOption`, `maxOption`, `minOption`, `maxByOption`, `minByOption`,
 `reduceOption`, `reduceLeftOption`, `reduceRightOption`. Use `head`, `max`, `reduce` and the rest instead. Nor are
 `empty`, which builds an empty collection of the same kind, and the collection plumbing `iterableFactory`, `canEqual`
-and `isTraversableAgain`. Neither are the standard library's deprecated methods: those an `IterableOnce` would get,
-such as `toIterator`, `toStream` or `/:`, report what to use instead.
+and `isTraversableAgain`, with `className` on a `NonEmptyVec`. Neither are the standard library's deprecated
+methods: those an `IterableOnce` would get, such as `toIterator`, `toStream` or `/:`, report what to use instead.
 
 ### Not a Vector, but an IterableOnce
 
@@ -144,9 +144,8 @@ A `NonEmptySet` behaves as a set built by `Set(...)`, whatever it was built from
 sorted set, a list set or a map's key set into one. Its equality, hashing and membership use the elements' own `==`
 and `##`: one parsed from a case-insensitive sorted set that holds `"a"` does not contain `"A"`.
 
-Under `-language:strictEquality`, two `NonEmptyVec`s, or two `NonEmptySet`s, compare when their element types do:
-`NonEmptyVec(Item(1)) == NonEmptyVec(Item(1))` needs `Item` to derive `CanEqual`, as
-`Vector(Item(1)) == Vector(Item(1))` does.
+Under `-language:strictEquality`, two `NonEmptyVec`s, or two `NonEmptySet`s, compare when their element types do: a
+`CanEqual` for the element type must be available, as for two `Vector`s or two `Set`s.
 
 ## License
 
