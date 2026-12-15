@@ -39,8 +39,8 @@ NonEmptyVec.unsafeFrom(checked)        // throws IllegalArgumentException when `
 
 ### Result types
 
-Every public method of `Vector` (and of `Set`, for `NonEmptySet`) is available under the same name, with the most
-precise result type the non-emptiness allows:
+Every operation of `Vector` (and of `Set`, for `NonEmptySet`) is available under the same name, with the most
+precise result type the non-emptiness allows, except the few left out below:
 
 - An operation that keeps at least one element returns the non-empty type: `map`, `distinct`, `sortBy`, `appended`,
   `zipWithIndex`, `scanLeft`, `flatMap` to a `NonEmptyVec` or a `NonEmptySet` (either kind, on either type), and so
@@ -53,10 +53,10 @@ precise result type the non-emptiness allows:
   its non-empty type where there is one: `NonEmptyVec#toSet` is a `NonEmptySet`, `NonEmptySet#toVector` a
   `NonEmptyVec`, and `toList` a `::`.
 - `flatten` and `transpose` of a collection of non-empty collections give non-empty results, rows of either kind or
-  both. They take no row conversion: the standard `flatten(using f)` is `flatMap(f)`, which works here too with the
-  plain result a conversion that may empty a row needs. For `transpose(using f)`, convert the outer collection to
-  its plain type first: `rows.toVector.transpose(using f)` on a `NonEmptyVec`, `rows.toSet.transpose(using f)` on a
-  `NonEmptySet`.
+  both. They are extension methods in the companions rather than members, and take no row conversion: the standard
+  `flatten(using f)` is `flatMap(f)`, which works here too with the plain result a conversion that may empty a row
+  needs. For `transpose(using f)`, convert the outer collection to its plain type first:
+  `rows.toVector.transpose(using f)` on a `NonEmptyVec`, `rows.toSet.transpose(using f)` on a `NonEmptySet`.
 
 `flatMap` takes its result type from the function's: its overloads give the non-empty type for a function to a
 non-empty collection, of either kind, and the plain one otherwise. So a `for` comprehension over non-empty generators
@@ -99,9 +99,10 @@ indexing the sorted vector.
 
 Methods whose answer is fixed on a non-empty collection are not offered, so calling one is a compile error:
 `isEmpty`, `nonEmpty`, `headOption`, `lastOption`, `maxOption`, `minOption`, `maxByOption`, `minByOption`,
-`reduceOption`, `reduceLeftOption`, `reduceRightOption`. Use `head`, `max`, `reduce` and the rest instead. Neither
-are the standard library's deprecated methods: those an `IterableOnce` would get, such as `toIterator`, `toStream` or
-`/:`, report what to use instead.
+`reduceOption`, `reduceLeftOption`, `reduceRightOption`. Use `head`, `max`, `reduce` and the rest instead. Nor are
+`empty`, which builds an empty collection of the same kind, and the collection plumbing `iterableFactory`, `canEqual`
+and `isTraversableAgain`. Neither are the standard library's deprecated methods: those an `IterableOnce` would get,
+such as `toIterator`, `toStream` or `/:`, report what to use instead.
 
 ### Not a Vector, but an IterableOnce
 

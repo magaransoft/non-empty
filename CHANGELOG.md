@@ -17,10 +17,11 @@ JDK 21 or later, no dependencies beyond the Scala standard library.
 ### Added
 
 - **`NonEmptyVec[+A]` and `NonEmptySet[A]`**, final classes around a `Vector` and a `Set` that hold at least one
-  element. Every public method of `Vector` (of `Set`, for `NonEmptySet`) is a member under the same name, with the
-  most precise result type non-emptiness allows: an operation that keeps an element keeps the non-empty type (`map`,
-  `sorted`, `distinct`, the groups of `groupBy`), one that may remove every element gives the plain collection
-  (`filter`, `tail`, `drop`). `head`, `max` and `reduce` need no `Option`.
+  element. Every operation of `Vector` (of `Set`, for `NonEmptySet`) keeps its standard name, with the most precise
+  result type non-emptiness allows: an operation that keeps an element keeps the non-empty type (`map`, `sorted`,
+  `distinct`, the groups of `groupBy`), one that may remove every element gives the plain collection (`filter`,
+  `tail`, `drop`). `head`, `max` and `reduce` need no `Option`. `flatten` and `transpose` are extension methods in the
+  companions; `empty` and the collection plumbing (`iterableFactory`, `canEqual`, `isTraversableAgain`) are left out.
 - **Construction**: `apply(element, elements*)`, `parse` (an `Option`, `None` for an empty input) and `unsafeFrom`
   (throws `IllegalArgumentException` for an empty input). A `NonEmptySet` behaves as a set built by `Set(...)`,
   whatever it was parsed from.
