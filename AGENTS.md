@@ -9,7 +9,8 @@ folder grouping AI-arch utility libs, not repo).
 
 ## State
 
-0.1.0 in progress, #1: both types + specs done, unreleased. `.github/workflows/`: `ci.yml` (tests, PRs to `main`,
+0.1.0 = first release (#3): both types + specs (#1). `CHANGELOG.md` = one entry per published version.
+`.github/workflows/`: `ci.yml` (tests, PRs to `main`,
 skips drafts), `publish-snapshot.yml` / `publish-release.yml` (on merge, by tag; release also by dispatch). Pushing
 workflow files needs a token w/ workflow permission (Dev Sandbox app lacks it).
 
