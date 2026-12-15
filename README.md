@@ -144,7 +144,9 @@ A `NonEmptySet` behaves as a set built by `Set(...)`, whatever it was built from
 sorted set, a list set or a map's key set into one. Its equality, hashing and membership use the elements' own `==`
 and `##`: one parsed from a case-insensitive sorted set that holds `"a"` does not contain `"A"`.
 
-Equality under `-language:strictEquality` works between two values of the same non-empty type.
+Under `-language:strictEquality`, two `NonEmptyVec`s, or two `NonEmptySet`s, compare when their element types do:
+`NonEmptyVec(Item(1)) == NonEmptyVec(Item(1))` needs `Item` to derive `CanEqual`, as
+`Vector(Item(1)) == Vector(Item(1))` does.
 
 ## License
 

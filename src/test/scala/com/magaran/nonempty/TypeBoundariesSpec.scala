@@ -8,8 +8,9 @@ import org.scalatest.matchers.should.Matchers
 
 /** What must not compile: the methods removed because their answer is fixed on a non-empty collection, and the
   * deprecated ones every `IterableOnce` gets, refused with what to use instead; `flatMap` to something other than a
-  * collection; and using a non-empty type where its plain collection is expected, since there is no implicit
-  * conversion. Where the standard library takes an `IterableOnce`, both types go.
+  * collection; using a non-empty type where its plain collection is expected, since there is no implicit conversion;
+  * and comparing two values under strict equality when their element type has no `CanEqual`. Where the standard
+  * library takes an `IterableOnce`, both types go.
   *
   * Each check pins the message it expects, and a control beside it compiles, so a failure means the boundary moved, not
   * that the snippet broke.
@@ -150,6 +151,19 @@ class TypeBoundariesSpec extends AnyFunSpec with Matchers {
       typeCheckErrors("NonEmptyVec(1).flatMap[AnyVal](number => List(number))") shouldBe empty
       typeCheckErrors("val all: Vector[AnyVal] = NonEmptyVec(1).flatMap(number => List(number))") shouldBe empty
     }
+
+    it("compares under strict equality only when its element types do, as Vector does") {
+      messages(typeCheckErrors("NonEmptyVec(Item(1)) == NonEmptyVec(Item(1))")) should include(
+        "cannot be compared with == or !="
+      )
+      messages(typeCheckErrors("Vector(Item(1)) == Vector(Item(1))")) should include("cannot be compared with == or !=")
+    }
+
+    it("compares two values whose element type derives CanEqual (control)") {
+      typeCheckErrors("NonEmptyVec(EquatableItem(1)) == NonEmptyVec(EquatableItem(1))") shouldBe empty
+      (NonEmptyVec(EquatableItem(1)) == NonEmptyVec(EquatableItem(1))) shouldBe true
+      (NonEmptyVec(EquatableItem(1)) == NonEmptyVec(EquatableItem(2))) shouldBe false
+    }
   }
 
   describe("NonEmptySet") {
@@ -242,5 +256,24 @@ class TypeBoundariesSpec extends AnyFunSpec with Matchers {
       typeCheckErrors("NonEmptySet(1).flatMap[AnyVal](number => List(number))") shouldBe empty
       typeCheckErrors("val all: Set[AnyVal] = NonEmptySet(1).flatMap(number => List(number))") shouldBe empty
     }
+
+    it("compares under strict equality only when its element types do, as Set does") {
+      messages(typeCheckErrors("NonEmptySet(Item(1)) == NonEmptySet(Item(1))")) should include(
+        "cannot be compared with == or !="
+      )
+      messages(typeCheckErrors("Set(Item(1)) == Set(Item(1))")) should include("cannot be compared with == or !=")
+    }
+
+    it("compares two values whose element type derives CanEqual (control)") {
+      typeCheckErrors("NonEmptySet(EquatableItem(1)) == NonEmptySet(EquatableItem(1))") shouldBe empty
+      (NonEmptySet(EquatableItem(1)) == NonEmptySet(EquatableItem(1))) shouldBe true
+      (NonEmptySet(EquatableItem(1)) == NonEmptySet(EquatableItem(2))) shouldBe false
+    }
   }
 }
+
+/** An element type with no `CanEqual`: under strict equality, neither it nor a collection of it can be compared. */
+final case class Item(value: Int)
+
+/** The same element type deriving `CanEqual`, which makes collections of it comparable. */
+final case class EquatableItem(value: Int) derives CanEqual

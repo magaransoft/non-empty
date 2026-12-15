@@ -36,7 +36,8 @@ JDK 21 or later, no dependencies beyond the Scala standard library.
 - **Compile-time refusals**: the methods whose answer is fixed on a non-empty collection (`isEmpty`, `nonEmpty`,
   `headOption`, `maxOption`, `reduceOption` and the rest) are not offered, and the standard library's deprecated
   `IterableOnce` extensions report what to use instead.
-- `CanEqual` between two values of the same type under `-language:strictEquality`; both types are serializable.
+- Under `-language:strictEquality`, two `NonEmptyVec`s, or two `NonEmptySet`s, compare when their element types do
+  (a `CanEqual` for the elements, such as a case class that derives it); both types are serializable.
 
 [Unreleased]: https://github.com/magaransoft/non-empty/compare/v0.1.0..HEAD
 [0.1.0]: https://github.com/magaransoft/non-empty/tree/v0.1.0
