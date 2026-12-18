@@ -2,7 +2,7 @@
 
 Scala 3 lib: non-empty collections `NonEmptyVec[+A]` + `NonEmptySet[A]`, final classes wrapping `Vector` / `Set`, full
 API as members w/ best result type. Zero deps beyond Scala std lib. Upper libs (Sky, SEA) integrate natively; JSON /
-schema / DB givens live there, never here. MIT, on Maven Central (sources jar public) from 0.1.1.
+schema / DB givens live there, never here. MIT, open source: public repo, on Maven Central from 0.1.1.
 
 Repo: github.com/magaransoft/non-empty. Lives at `architecturally-incredible/utils/non-empty/` (`utils/` = plain
 folder grouping AI-arch utility libs, not repo).
