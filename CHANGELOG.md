@@ -12,7 +12,8 @@ breaking signal.
 ## [0.1.0] — 2026-12-15
 
 First release: non-empty collection types for Scala 3, around a `Vector` and a `Set` (#1). Scala 3.9.0 or later,
-JDK 21 or later, no dependencies beyond the Scala standard library.
+JDK 21 or later, no dependencies beyond the Scala standard library. Published to GitHub Packages, and on 2026-12-18 to
+Maven Central too (#5): the same code, signed.
 
 ### Added
 

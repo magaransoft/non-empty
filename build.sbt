@@ -43,6 +43,22 @@ lazy val nonEmpty = (project in file("."))
     description := "Non-empty collection types for Scala 3: NonEmptyVec and NonEmptySet.",
     licenses    := Seq("MIT" -> uri("https://github.com/magaransoft/non-empty/blob/main/LICENSE")),
     homepage    := Some(uri("https://github.com/magaransoft/non-empty")),
+    scmInfo := Some(
+      ScmInfo(
+        browseUrl = uri("https://github.com/magaransoft/non-empty"),
+        connection = "scm:git:https://github.com/magaransoft/non-empty.git",
+      )
+    ),
+    developers := List(
+      Developer(
+        id = "NovaMage",
+        name = "Ángel Felipe Blanco Guzmán",
+        email = "novamage@magaran.com",
+        url = uri("https://github.com/NovaMage"),
+      )
+    ),
+    pgpSigningKey        := Some("E20C31E38E557DEEC82006986DC61FDE08C36DE2"),
+    pomIncludeRepository := { _ => false },
     libraryDependencies ++= Libraries.using(_.scalatestFunspec, _.scalatestShouldMatchers),
   )
   .aggregate(LocalProject("consumerCheck")) // by name: a direct reference would make the two lazy vals recursive
@@ -55,21 +71,17 @@ lazy val consumerCheck = (project in file("consumer-check"))
   .settings(name := "non-empty-consumer-check", publish / skip := true)
   .dependsOn(nonEmpty)
 
-// Publishing: GitHub Packages, sbt-release driven, mirroring SEA.
+// Publishing: Maven Central, sbt-release driven, as svalidator does. A release signs into the local staging directory
+// and `sonaUpload` uploads it to the Central Portal, where the deployment waits for the owner to publish it by hand.
 import sbtrelease.ReleaseStateTransformations.*
 
 releaseUseGlobalVersion   := false
 ThisBuild / versionScheme := Some("semver-spec")
-ThisBuild / publishTo     := Some("GitHub Packages" at "https://maven.pkg.github.com/magaransoft/non-empty")
-ThisBuild / resolvers += "GitHub Packages" at "https://maven.pkg.github.com/magaransoft/non-empty"
-ThisBuild / credentials ++= sys.env
-  .get("GH_ACTIONS_READ_PACKAGES_TOKEN")
-  .map(token => Credentials("GitHub Package Registry", "maven.pkg.github.com", "_", token))
-  .toSeq
-ThisBuild / credentials ++= sys.env
-  .get("GITHUB_TOKEN")
-  .map(token => Credentials("GitHub Package Registry", "maven.pkg.github.com", "_", token))
-  .toSeq
+ThisBuild / publishTo := {
+  val centralSnapshots = "https://central.sonatype.com/repository/maven-snapshots/"
+  if (isSnapshot.value) Some("central-snapshots" at centralSnapshots)
+  else localStaging.value
+}
 releaseProcess := Seq[ReleaseStep](
   checkSnapshotDependencies,
   inquireVersions,
@@ -78,6 +90,8 @@ releaseProcess := Seq[ReleaseStep](
   setReleaseVersion,
   commitReleaseVersion,
   tagRelease,
+  releaseStepCommand("publishSigned"),
+  releaseStepCommand("sonaUpload"),
   setNextVersion,
   commitNextVersion,
   pushChanges,

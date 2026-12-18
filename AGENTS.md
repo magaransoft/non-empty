@@ -2,20 +2,37 @@
 
 Scala 3 lib: non-empty collections `NonEmptyVec[+A]` + `NonEmptySet[A]`, final classes wrapping `Vector` / `Set`, full
 API as members w/ best result type. Zero deps beyond Scala std lib. Upper libs (Sky, SEA) integrate natively; JSON /
-schema / DB givens live there, never here. MIT, open source later.
+schema / DB givens live there, never here. MIT, open source: public repo, on Maven Central.
 
 Repo: github.com/magaransoft/non-empty. Lives at `architecturally-incredible/utils/non-empty/` (`utils/` = plain
 folder grouping AI-arch utility libs, not repo).
 
 ## State
 
-0.1.0 = first release (#3): both types + specs (#1). `CHANGELOG.md` = one entry per published version.
-`.github/workflows/`: `ci.yml` (tests, PRs to `main`,
-skips drafts), `publish-snapshot.yml` / `publish-release.yml` (on merge, by tag; release also by dispatch). Pushing
-workflow files needs a token w/ workflow permission (Dev Sandbox app lacks it).
+0.1.0 = first release (#3): both types + specs (#1). GitHub Packages, then Maven Central too (#5, one-off upload).
+`CHANGELOG.md` = one entry per published version. `.github/workflows/`: `ci.yml` only (tests, PRs to `main`, skips
+drafts); no CI publish. Pushing workflow files needs a token w/ workflow permission (Dev Sandbox app lacks it).
 
-Build + publish mirror SEA (`../../sea/`): sbt 2.0.8, Scala 3.9.0, `-release 21`, GitHub Packages, sbt-release, semver
-pre-1.0. Coordinates `com.magaran:non-empty_3`, pkg `com.magaran.nonempty`.
+Build mirrors SEA (`../../sea/`): sbt 2.0.8, Scala 3.9.0, `-release 21`, sbt-release, semver pre-1.0. Publish mirrors
+svalidator: Maven Central, signed. Coordinates `com.magaran:non-empty_3`, pkg `com.magaran.nonempty`.
+
+## Release
+
+Cut on owner word, owner present (keyring unlock + gpg pinentry). sbt-release prompts (versions, push) → interactive
+terminal. Agent preps first, own commits, org order: README bump → doc audit → CHANGELOG.
+
+1. `sbt shutdown` in repo. sbt 2 runner = thin client: live server keeps env it started w/ → `release-flow`'s
+   `SONATYPE_USER` / `SONATYPE_PASS` never reach it → `sonaUpload` fails after tag. Probed 2026-12-18.
+2. `release-flow` (owner workstation wrapper: creds from keyring → env → `sbt release`; global
+   `~/.config/sbt/2/credentials.sbt` reads env). Steps: `testFull` → release commit + tag → `publishSigned` (key =
+   `pgpSigningKey`, into `target/sona-staging`) → `sonaUpload` (bundle → Central Portal, user-managed) → next snapshot →
+   push.
+3. `sbt shutdown` again: server would keep creds in env.
+4. Central Portal (central.sonatype.com → Deployments): validated → owner presses Publish. Never `sonaRelease` (=
+   publishes w/o approval).
+
+Snapshot version: `publishSigned` → Central snapshot repo. `consumer-check` never published (`publish / skip`;
+sbt-pgp honors it).
 
 ## Map
 

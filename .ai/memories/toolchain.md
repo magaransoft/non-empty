@@ -21,3 +21,5 @@ Found setting up build, 2026-12-10.
   byte-identical sources from its compile cache (no "compiling" line). Trust them only after cold gate / `Test/clean`,
   or change the spec's own content; CI starts from `clean`, unaffected. Mutation checks: verify "compiling ... test"
   appears in the log.
+- sbt 2 runner joins separate args into ONE command line (`sbt 'set x := 1' compile` → parse err, `set` swallows rest)
+  → chain w/ `;` in one arg: `sbt 'set version := "0.1.0"; publishSigned; sonaUpload'`. Probed 2026-12-18.

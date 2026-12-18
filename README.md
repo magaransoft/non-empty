@@ -6,10 +6,9 @@ element keeps the type.
 
 ## Install
 
-Published to GitHub Packages, which needs a token with `read:packages`:
+Published to Maven Central:
 
 ```scala
-resolvers += "GitHub Packages" at "https://maven.pkg.github.com/magaransoft/non-empty"
 libraryDependencies += "com.magaran" %% "non-empty" % "0.1.0"
 ```
 
