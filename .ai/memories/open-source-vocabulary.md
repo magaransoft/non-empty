@@ -1,6 +1,6 @@
 # Open-Source Vocabulary
 
-non-empty = open source (MIT; public repo, Maven Central from 0.1.1); Sky + SEA (open source later)
+non-empty = open source (MIT; public repo, Maven Central); Sky + SEA (open source later)
 depend on it. → Everything repo ships names neither internal apps nor their domain: sources, scaladoc, docs, tests,
 `AGENTS.md` + memories, issue + PR bodies, commit messages.
 

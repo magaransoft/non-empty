@@ -2,14 +2,14 @@
 
 Scala 3 lib: non-empty collections `NonEmptyVec[+A]` + `NonEmptySet[A]`, final classes wrapping `Vector` / `Set`, full
 API as members w/ best result type. Zero deps beyond Scala std lib. Upper libs (Sky, SEA) integrate natively; JSON /
-schema / DB givens live there, never here. MIT, open source: public repo, on Maven Central from 0.1.1.
+schema / DB givens live there, never here. MIT, open source: public repo, on Maven Central.
 
 Repo: github.com/magaransoft/non-empty. Lives at `architecturally-incredible/utils/non-empty/` (`utils/` = plain
 folder grouping AI-arch utility libs, not repo).
 
 ## State
 
-0.1.0 = first release (#3): both types + specs (#1), GitHub Packages only. Maven Central from 0.1.1 (#5).
+0.1.0 = first release (#3): both types + specs (#1). GitHub Packages, then Maven Central too (#5, one-off upload).
 `CHANGELOG.md` = one entry per published version. `.github/workflows/`: `ci.yml` only (tests, PRs to `main`, skips
 drafts); no CI publish. Pushing workflow files needs a token w/ workflow permission (Dev Sandbox app lacks it).
 

@@ -9,7 +9,7 @@ element keeps the type.
 Published to Maven Central:
 
 ```scala
-libraryDependencies += "com.magaran" %% "non-empty" % "0.1.1"
+libraryDependencies += "com.magaran" %% "non-empty" % "0.1.0"
 ```
 
 Scala 3.9.0 or later, JDK 21 or later. No dependencies beyond the Scala standard library.
