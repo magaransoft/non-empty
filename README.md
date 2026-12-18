@@ -6,11 +6,10 @@ element keeps the type.
 
 ## Install
 
-Published to GitHub Packages, which needs a token with `read:packages`:
+Published to Maven Central:
 
 ```scala
-resolvers += "GitHub Packages" at "https://maven.pkg.github.com/magaransoft/non-empty"
-libraryDependencies += "com.magaran" %% "non-empty" % "0.1.0"
+libraryDependencies += "com.magaran" %% "non-empty" % "0.1.1"
 ```
 
 Scala 3.9.0 or later, JDK 21 or later. No dependencies beyond the Scala standard library.
