@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: read
-  packages: read
 
 jobs:
   ci:
@@ -32,8 +31,6 @@ jobs:
 
       - name: Resolve dependencies
         run: sbt update
-        env:
-          GH_ACTIONS_READ_PACKAGES_TOKEN: ${{ secrets.GH_ACTIONS_READ_PACKAGES_TOKEN }}
 
       - name: Check formatting
         run: sbt "scalafmtCheckAll; scalafmtSbtCheck"
@@ -41,11 +38,7 @@ jobs:
       # Compiles consumer-check too: the root project aggregates it.
       - name: Clean and compile
         run: sbt "clean; compile"
-        env:
-          GH_ACTIONS_READ_PACKAGES_TOKEN: ${{ secrets.GH_ACTIONS_READ_PACKAGES_TOKEN }}
 
       # testFull, never test: sbt 2's `test` is incremental and can skip the whole suite.
       - name: Run tests
         run: sbt testFull
-        env:
-          GH_ACTIONS_READ_PACKAGES_TOKEN: ${{ secrets.GH_ACTIONS_READ_PACKAGES_TOKEN }}
